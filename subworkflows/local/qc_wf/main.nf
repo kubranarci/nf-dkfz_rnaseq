@@ -14,7 +14,8 @@ workflow QC_WF {
     fasta                        // channel: [val(meta), fasta]
     fai                          // channel: [val(meta), fai]
     fingerprinting               // channel: bed
-    gtf                          // channel: [val(meta), gtf]
+    gtf                          // channel: [val(meta), gtf]       GENCODE annotation (Qualimap, RustQC)
+    rnaseqc_gtf                  // channel: [val(meta), gtf]       collapsed gene model (RNA-SeQC 2)
     flagstat                     // channel: [val(meta), txt]
 
     main:
@@ -37,7 +38,7 @@ workflow QC_WF {
     }else{
         RNASEQC(
             ch_star_sorted_mkdup_bam,
-            gtf,
+            rnaseqc_gtf,
             fasta,
             fai
         )

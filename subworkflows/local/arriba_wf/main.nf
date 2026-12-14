@@ -5,9 +5,9 @@
 include { ARRIBA_ARRIBA            } from '../../../modules/nf-core/arriba/arriba/main'
 include { ARRIBA_VISUALISATION     } from '../../../modules/nf-core/arriba/visualisation/main'
 include { SAMTOOLS_SORT            } from '../../../modules/nf-core/samtools/sort/main'
-include { ARRIBA_QUANTIFY_VIRUS    } from '../../../modules/nf-core/arriba/quantify_virus/main'
-include { ARRIBA_VIRAL_ALIGNMENTS  } from '../../../modules/nf-core/arriba/viral_alignments/main'
-include { ARRIBA_FUSION_ALIGNMENTS } from '../../../modules/nf-core/arriba/fusion_alignments/main'
+include { ARRIBA_QUANTIFY_VIRUS    } from '../../../modules/local/arriba/quantify_virus/main'
+include { ARRIBA_VIRAL_ALIGNMENTS  } from '../../../modules/local/arriba/viral_alignments/main'
+include { ARRIBA_FUSION_ALIGNMENTS } from '../../../modules/local/arriba/fusion_alignments/main'
 
 
 workflow ARRIBA_WF {

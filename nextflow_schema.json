@@ -136,7 +136,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.gtf(\\.gz)?$",
-                    "description": "Path to GENCODE GTF annotation file.",
+                    "description": "GENCODE GTF used for counting and QC (featureCounts, DEXSeq, RNA-SeQC, Qualimap, Arriba plots). Defaults to --gtf.",
                     "fa_icon": "far fa-file-code"
                 },
                 "transcriptome": {
@@ -144,8 +144,8 @@
                     "format": "file-path",
                     "exists": true,
                     "mimetype": "text/plain",
-                    "pattern": "^\\S+\\.fa(\\.gz)?$",
-                    "description": "Path to Genecode Transcriptome fasta file.",
+                    "pattern": "^\\S+\\.f(n)?a(sta)?(\\.gz)?$",
+                    "description": "Transcript FASTA for Salmon/Kallisto indices. Generated with gffread from --fasta and the GENCODE GTF if not provided.",
                     "fa_icon": "far fa-file-code"
                 },
                 "gencode_exclude": {
@@ -154,7 +154,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.gtf(\\.gz)?$",
-                    "description": "Path to GENCODE GTF Exclude file. Filtering chrXYMT",
+                    "description": "GTF with the genes left out of library size estimation (chrX, chrY, chrM and rRNA genes). Generated from the GENCODE GTF if not provided.",
                     "fa_icon": "far fa-file-code"
                 },
                 "gencode_dexseq": {
@@ -163,7 +163,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.gff$",
-                    "description": "Path to GENCODE DEXSEQ file.",
+                    "description": "Flattened DEXSeq annotation (exonic_part features). Generated from the GENCODE GTF if not provided.",
                     "fa_icon": "far fa-file-code"
                 },
                 "star": {
@@ -224,6 +224,15 @@
                     "exists": true,
                     "pattern": "^\\S+\\.fai$",
                     "description": "Path to FASTA index (.fai). Generated if not provided.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "rnaseqc_gtf": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.gtf(\\.gz)?$",
+                    "description": "Collapsed gene model for RNA-SeQC 2 (one transcript per gene). Generated from the GENCODE GTF with the GTEx collapse script if not provided.",
                     "fa_icon": "far fa-file-code"
                 }
             }

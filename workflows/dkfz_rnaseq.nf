@@ -18,6 +18,7 @@ include { RSEM_WF                } from '../subworkflows/local/rsem_wf/main'
 include { SALMON_WF              } from '../subworkflows/local/salmon_wf/main'
 include { FEATURECOUNTS_WF as FEATURECOUNTS_PLAIN   } from '../subworkflows/local/featurecounts_wf/main'
 include { FEATURECOUNTS_WF as  FEATURECOUNTS_DEXSEQ } from '../subworkflows/local/featurecounts_wf/main'
+include { PREPARE_GENOME         } from '../subworkflows/local/prepare_genome/main'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -31,19 +32,24 @@ workflow DKFZ_RNASEQ {
     ch_samplesheet // channel: samplesheet read in from --input
     main:
 
-    // create reference channels
-    fasta_ch = params.fasta ? channel.fromPath(params.fasta, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    fai_ch   = params.fai   ? channel.fromPath(params.fai, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
+    //
+    // SUBWORKFLOW: resolve or derive all reference files
+    //
+    PREPARE_GENOME()
+    fasta_ch           = PREPARE_GENOME.out.fasta
+    fai_ch             = PREPARE_GENOME.out.fai
+    gtf_ch             = PREPARE_GENOME.out.gtf
+    gencode_gtf_ch     = PREPARE_GENOME.out.annotation_gtf
+    gencode_exclude_ch = PREPARE_GENOME.out.exclude_gtf
+    gencode_dexseq_ch  = PREPARE_GENOME.out.dexseq_gff
+    rnaseqc_gtf_ch     = PREPARE_GENOME.out.rnaseqc_gtf
+    transcriptome_ch   = PREPARE_GENOME.out.transcript_fasta
+
     star_ch                 = params.star  ? channel.fromPath(params.star, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     kallisto_ch             = params.kallisto_index  ? channel.fromPath(params.kallisto_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     rsem_ch                 = params.rsem_index  ? channel.fromPath(params.rsem_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     salmon_ch               = params.salmon_index  ? channel.fromPath(params.salmon_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    gtf_ch   = params.gtf   ? channel.fromPath(params.gtf, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    gencode_gtf_ch          = params.gencode_gtf   ? channel.fromPath(params.gencode_gtf, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    gencode_exclude_ch      = params.gencode_exclude   ? channel.fromPath(params.gencode_exclude, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    gencode_dexseq_ch       = params.gencode_dexseq   ? channel.fromPath(params.gencode_dexseq, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     fingerprinting_sites_ch = params.fingerprinting_sites ? channel.fromPath(params.fingerprinting_sites, checkIfExists: true).collect() : channel.empty()
-    transcriptome_ch        = params.transcriptome   ? channel.fromPath(params.transcriptome, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
 
     // arriba reference channels
     fasta_with_virus_ch     = params.fasta_with_virus      ? channel.fromPath(params.fasta_with_virus, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
@@ -93,6 +99,7 @@ workflow DKFZ_RNASEQ {
             fai_ch,
             fingerprinting_sites_ch,
             gencode_gtf_ch,
+            rnaseqc_gtf_ch,
             STAR_WF.out.flagstat
         )
         ch_multiqc_files = ch_multiqc_files.mix(QC_WF.out.multiqc_files.map{ _meta, files -> files })

@@ -164,6 +164,14 @@ def validateInputSamplesheet(grouped) {
     return [ metas[0], fastqs ]
 }
 //
+// True if a tool was switched off with --skip_tools (comma separated, exact names)
+//
+def isSkipped(String tool) {
+    def skipped = params.skip_tools ? params.skip_tools.toString().tokenize(',')*.trim() : []
+    return skipped.contains(tool)
+}
+
+//
 // Get attribute from genome config file e.g. fasta
 //
 def getGenomeAttribute(attribute) {

@@ -112,8 +112,9 @@ workflow DKFZ_RNASEQ {
         FEATURECOUNTS_PLAIN(
             STAR_WF.out.ch_star_sorted_mkdup_bam,
             gencode_gtf_ch,
-            channel.empty(),    
-            gencode_exclude_ch
+            gencode_gtf_ch,
+            gencode_exclude_ch,
+            'gene'
         )
         ch_versions = ch_versions.mix(FEATURECOUNTS_PLAIN.out.versions)
         ch_multiqc_files = ch_multiqc_files.mix(FEATURECOUNTS_PLAIN.out.multiqc_files.map{ _meta, files -> files })
@@ -127,7 +128,8 @@ workflow DKFZ_RNASEQ {
             STAR_WF.out.ch_star_sorted_mkdup_bam,
             gencode_gtf_ch,
             gencode_dexseq_ch,
-            gencode_exclude_ch
+            gencode_exclude_ch,
+            'exon'
         )
         ch_versions = ch_versions.mix(FEATURECOUNTS_DEXSEQ.out.versions)
         ch_multiqc_files = ch_multiqc_files.mix(FEATURECOUNTS_DEXSEQ.out.multiqc_files.map{ _meta, files -> files })

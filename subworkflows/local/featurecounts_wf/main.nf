@@ -1,106 +1,91 @@
 //
 // RUN_FEATURECOUNTS
 //
+// Gene (mode 'gene') or DEXSeq exonic-part (mode 'exon') counting as in DKFZ-ODCF/RNAseqWorkflow:
+// featureCounts runs once per strand setting (-s 0/1/2) and the three count files are handed,
+// in exactly that order, to the DKFZ FPKM/TPM script, which writes the
+// *_unstranded / *_stranded / *_reverse_stranded columns.
+//
 
 include { SUBREAD_FEATURECOUNTS  } from '../../../modules/nf-core/subread/featurecounts/main'
 include { FKPM_CALCULATOR        } from '../../../modules/local/fkpm_calculator/main'
 include { FKPM_CALCULATOR_DEXSEQ } from '../../../modules/local/fkpm_calculator_dexseq/main'
- 
+
+// featureCounts -s value -> strandedness string understood by the nf-core module
+def strandModes() {
+    return [ 0: 'unstranded', 1: 'forward', 2: 'reverse' ]
+}
+
 workflow FEATURECOUNTS_WF {
     take:
-    mkdup_map           // channel: [val(meta), bam, bai ]
-    gencode_gtf_ch      // channel: [val(meta), gtf]
-    gencode_dexseq_ch   // channel: [val(meta), gtf]
-    gencode_exclude_ch  // channel: [val(meta), gtf]
+    mkdup_bam           // channel: [ val(meta), bam, bai ]
+    gencode_gtf_ch      // channel: [ val(meta), gtf ]   gene models (lengths for FPKM/TPM)
+    count_annotation    // channel: [ val(meta), gtf/gff ]   annotation counted against
+    gencode_exclude_ch  // channel: [ val(meta), gtf ]   genes left out of the library size
+    mode                // string : 'gene' or 'exon'
 
     main:
 
     versions = channel.empty()
     multiqc_files = channel.empty()
 
-    ch_featurecounts_scatter = mkdup_map.flatMap { meta, bam, bai ->
-                return [
-                    [ meta + [id: "${meta.id}_s0", strandedness: 0], bam, bai ],
-                    [ meta + [id: "${meta.id}_s1", strandedness: 1], bam, bai ],
-                    [ meta + [id: "${meta.id}_s2", strandedness: 2], bam, bai ]
-                ]
-            }  
-
-    ch_gtf_to_use = gencode_dexseq_ch
-            .concat(gencode_gtf_ch)
-            .first()
-    
+    // Scatter: one featureCounts job per strand setting. 'strandedness' must be the string the
+    // module checks for ('forward'/'reverse'); integers silently fall back to -s 0.
+    ch_featurecounts_scatter = mkdup_bam.flatMap { meta, bam, bai ->
+        strandModes().collect { s, strandedness ->
+            [ meta + [ id: "${meta.id}_s${s}", original_id: meta.id, strand_index: s, strandedness: strandedness ], bam, bai ]
+        }
+    }
 
     SUBREAD_FEATURECOUNTS(
         ch_featurecounts_scatter,
-        ch_gtf_to_use            
+        count_annotation
     )
     versions = versions.mix(SUBREAD_FEATURECOUNTS.out.versions)
     multiqc_files = multiqc_files.mix(SUBREAD_FEATURECOUNTS.out.summary)
-    
 
-    ch_featurecounts_gathered = SUBREAD_FEATURECOUNTS.out.counts
-                .map { meta, counts ->
-                    def original_id = meta.id.replaceAll(/_s[012]$/, "")
-                    def new_meta = meta + [id: original_id]
-                    new_meta.remove('strandedness')
-                    
-                    return [ new_meta, counts ]
-                }
-                .groupTuple(by: 0) 
-
-    ch_summaries_gathered = SUBREAD_FEATURECOUNTS.out.summary
-                .map { meta, summary ->
-                    def original_id = meta.id.replaceAll(/_s[012]$/, "")
-                    def new_meta = meta + [id: original_id]
-                    new_meta.remove('strandedness')
-                    
-                    return [ new_meta, summary ]
-                }
-                .groupTuple(by: 0) 
-
-
-    ch_run_dexseq_flag = gencode_dexseq_ch
-        .map { true }
-        .ifEmpty( false )
-
-    ch_routed_counts = ch_featurecounts_gathered
-        .combine(ch_run_dexseq_flag)
-        .branch { _meta, _counts, is_dexseq ->
-            dexseq: is_dexseq == true
-            standard: is_dexseq == false
+    // Gather: restore the sample meta and order the files s0, s1, s2. groupTuple keeps
+    // the order in which the jobs finished, which is random, so sort explicitly.
+    ch_gathered = SUBREAD_FEATURECOUNTS.out.counts
+        .join(SUBREAD_FEATURECOUNTS.out.summary)
+        .map { meta, counts, summary ->
+            def sample_meta = meta + [ id: meta.original_id ]
+            sample_meta.remove('original_id')
+            sample_meta.remove('strand_index')
+            sample_meta.remove('strandedness')
+            [ groupKey(sample_meta, strandModes().size()), meta.strand_index, counts, summary ]
+        }
+        .groupTuple()
+        .map { meta, indices, counts, summaries ->
+            def order = (0..<indices.size()).toList().sort { i -> indices[i] }
+            [ meta.target, order.collect { i -> counts[i] }, order.collect { i -> summaries[i] } ]
         }
 
-    ch_routed_summaries = ch_summaries_gathered
-        .combine(ch_run_dexseq_flag)
-        .branch { _meta, _summary, is_dexseq ->
-            dexseq: is_dexseq == true
-            standard: is_dexseq == false
-        }
+    ch_counts    = ch_gathered.map { meta, counts, _summaries -> [ meta, counts ] }
+    ch_summaries = ch_gathered.map { meta, _counts, summaries -> [ meta, summaries ] }
 
-    
-    FKPM_CALCULATOR_DEXSEQ(
-        ch_routed_counts.dexseq.map { meta, counts, _flag -> [meta, counts] },
-        ch_routed_summaries.dexseq.map { meta, summary, _flag -> [meta, summary] },
-        gencode_gtf_ch, 
-        gencode_exclude_ch
-    )
-    versions = versions.mix(FKPM_CALCULATOR_DEXSEQ.out.versions)
-    multiqc_files = multiqc_files.mix(FKPM_CALCULATOR_DEXSEQ.out.fpkm_tpm)
-
-
-
-    FKPM_CALCULATOR(
-        ch_routed_counts.standard.map { meta, counts, _flag -> [meta, counts] },
-        ch_routed_summaries.standard.map { meta, summary, _flag -> [meta, summary] },
-        gencode_gtf_ch,
-        gencode_exclude_ch
-    )
-    versions = versions.mix(FKPM_CALCULATOR.out.versions)
-    multiqc_files = multiqc_files.mix(FKPM_CALCULATOR.out.fpkm_tpm)
+    if (mode == 'exon') {
+        FKPM_CALCULATOR_DEXSEQ(
+            ch_counts,
+            ch_summaries,
+            gencode_gtf_ch,
+            gencode_exclude_ch
+        )
+        versions = versions.mix(FKPM_CALCULATOR_DEXSEQ.out.versions)
+        fpkm_tpm = FKPM_CALCULATOR_DEXSEQ.out.fpkm_tpm
+    } else {
+        FKPM_CALCULATOR(
+            ch_counts,
+            ch_summaries,
+            gencode_gtf_ch,
+            gencode_exclude_ch
+        )
+        versions = versions.mix(FKPM_CALCULATOR.out.versions)
+        fpkm_tpm = FKPM_CALCULATOR.out.fpkm_tpm
+    }
 
     emit:
     versions
     multiqc_files
-
+    fpkm_tpm      // channel: [ val(meta), tsv ]
 }

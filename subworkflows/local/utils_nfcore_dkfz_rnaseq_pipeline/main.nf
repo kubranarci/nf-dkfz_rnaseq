@@ -161,7 +161,28 @@ def validateInputSamplesheet(grouped) {
         error("Please check input samplesheet -> Multiple runs of a sample must be of the same datatype i.e. single-end or paired-end: ${metas[0].id}")
     }
 
-    return [ metas[0], fastqs ]
+    // One read group per samplesheet row (= lane/run), in the same order as the FASTQ files.
+    // STAR assigns the n-th --outSAMattrRGline entry to the n-th file of --readFilesIn.
+    // Follows DKFZ-ODCF/RNAseqWorkflow: ID per run+lane, SM per sample type and patient,
+    // PU = flowcell/platform unit. LB comes from the samplesheet 'library' column, so lanes
+    // of the same library are treated as one library by duplicate marking.
+    def seen_ids = [:]
+    def read_groups = metas.collect { meta ->
+        def rg_id = [ meta.platform_unit, meta.lane ].findAll { v -> v }.join('.') ?: meta.id
+        seen_ids[rg_id] = (seen_ids[rg_id] ?: 0) + 1
+        if (seen_ids[rg_id] > 1) {
+            rg_id = "${rg_id}.${seen_ids[rg_id]}"
+        }
+        [
+            id: rg_id,
+            library: meta.library,
+            sample: "sample_${meta.status}_${meta.sample}",
+            platform_unit: meta.platform_unit
+        ]
+    }
+
+    def sample_meta = metas[0].findAll { k, _v -> !(k in ['lane', 'library', 'platform_unit']) }
+    return [ sample_meta + [ read_groups: read_groups, lanes: metas.size() ], fastqs ]
 }
 //
 // True if a tool was switched off with --skip_tools (comma separated, exact names)

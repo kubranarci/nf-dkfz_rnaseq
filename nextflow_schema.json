@@ -10,7 +10,10 @@
             "type": "object",
             "fa_icon": "fas fa-terminal",
             "description": "Define where the pipeline should find input data and save output data.",
-            "required": ["input", "outdir"],
+            "required": [
+                "input",
+                "outdir"
+            ],
             "properties": {
                 "input": {
                     "type": "string",
@@ -39,7 +42,7 @@
                 "run_kallisto": {
                     "type": "string",
                     "description": "Run kallisto with: unstranded, reverse or/and forward",
-                    "errorMessage": "A wrong input has been detected. Should be a comma-separated list of one or more of the following options: unstranded, referse, forward",
+                    "errorMessage": "A wrong input has been detected. Should be a comma-separated list of one or more of the following options: unstranded, reverse, forward",
                     "pattern": "^((unstranded|reverse|forward)?,?)*(?<!,)$",
                     "fa_icon": "fas fa-folder-open"
                 },
@@ -56,17 +59,18 @@
                 },
                 "seq_platform": {
                     "type": "string",
-                    "minLength": 1,
-                    "description": "Sequencing platform information to be added to read group of BAM files.",
+                    "default": "ILLUMINA",
+                    "description": "Sequencing platform written to the PL tag of the read groups (SAM spec values, e.g. ILLUMINA).",
                     "fa_icon": "fas fa-synagogue"
                 },
                 "sjdbOverhang": {
                     "type": "integer",
-                    "minLength": 1,
-                    "description": "STAR: length of the donor/acceptor sequence on each side of the junctions, ideally = (mate_length - 1) ",
-                    "fa_icon": "fas fa-synagogue"
+                    "default": 100,
+                    "minimum": 1,
+                    "description": "STAR: length of the donor/acceptor sequence on each side of the junctions, ideally = (mate_length - 1).",
+                    "fa_icon": "fas fa-ruler-horizontal"
                 },
-                "clip3pAdapterSeq_R1 ": {
+                "clip3pAdapterSeq_R1": {
                     "type": "string",
                     "description": "Adaptor sequence to be trimmed from read 1 (R1). Depends on the library preparation kit used.",
                     "fa_icon": "fas fa-synagogue"
@@ -76,11 +80,11 @@
                     "description": "Maximum mismatch proportion for 3' adapter trimming for read 1",
                     "fa_icon": "fas fa-percentage"
                 },
-                "clip3pAdapterSeq_R2 ": {
+                "clip3pAdapterSeq_R2": {
                     "type": "string",
                     "description": "Adaptor sequence to be trimmed from read 2 (R2). Depends on the library preparation kit used.",
                     "fa_icon": "fas fa-synagogue"
-                }, 
+                },
                 "clip3pAdapterMMp_R2": {
                     "type": "string",
                     "description": "Maximum mismatch proportion for 3' adapter trimming for read 2.",
@@ -92,18 +96,7 @@
                     "fa_icon": "fas fa-dna",
                     "default": false,
                     "help_text": "If set to true, the pipeline will generate a STAR index using the provided FASTA and GTF files. Make sure to provide valid paths to these files using the `--fasta` and `--gtf` parameters."
-                },
-                "ignoreViruses ": {
-                    "type": "string",
-                    "description": "viruses to omit from the results. for example: Coliphage",
-                    "fa_icon": "fas fa-synagogue"
-                },
-                "viralContigs ": {
-                    "type": "string",
-                    "description": "regular expression matchings names of viral contigs",
-                    "fa_icon": "fas fa-synagogue"
-                }                
-
+                }
             }
         },
         "reference_genome_options": {
@@ -128,16 +121,6 @@
                     "help_text": "This parameter is *mandatory* if `--genome` is not specified.",
                     "fa_icon": "far fa-file-code"
                 },
-                "fasta_with_virus": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "mimetype": "text/plain",
-                    "pattern": "^\\S+\\.fn?a(sta)?$",
-                    "description": "Path to FASTA genome file.",
-                    "help_text": "This parameter is *mandatory* if `ignoreViruses` list viruses, AND  `refseq_viral_genome` is not specified. If `ignoreViruses` is false, `fasta_with_virus` and `refseq_viral_genome` can be ignored ",
-                    "fa_icon": "far fa-file-code"
-                },
                 "gtf": {
                     "type": "string",
                     "format": "file-path",
@@ -147,22 +130,13 @@
                     "description": "Path to GTF annotation file.",
                     "fa_icon": "far fa-file-code"
                 },
-                "genecode_gtf": {
+                "gencode_gtf": {
                     "type": "string",
                     "format": "file-path",
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.gtf(\\.gz)?$",
-                    "description": "Path to Genecode GTF annotation file.",
-                    "fa_icon": "far fa-file-code"
-                },
-                "arriba_gtf": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "mimetype": "text/plain",
-                    "pattern": "^\\S+\\.gtf(\\.gz)?$",
-                    "description": "Path to ARRIBA Genecode GTF annotation file.",
+                    "description": "Path to GENCODE GTF annotation file.",
                     "fa_icon": "far fa-file-code"
                 },
                 "transcriptome": {
@@ -174,27 +148,27 @@
                     "description": "Path to Genecode Transcriptome fasta file.",
                     "fa_icon": "far fa-file-code"
                 },
-                "genecode_exclude": {
+                "gencode_exclude": {
                     "type": "string",
                     "format": "file-path",
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.gtf(\\.gz)?$",
-                    "description": "Path to Genecode GTF Exclude file. Filtering chrXYMT",
+                    "description": "Path to GENCODE GTF Exclude file. Filtering chrXYMT",
                     "fa_icon": "far fa-file-code"
-                },                
-                "genecode_dexseq": {
+                },
+                "gencode_dexseq": {
                     "type": "string",
                     "format": "file-path",
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.gff$",
-                    "description": "Path to Genecode DEXSEQ file.",
+                    "description": "Path to GENCODE DEXSEQ file.",
                     "fa_icon": "far fa-file-code"
                 },
                 "star": {
                     "type": "string",
-                    "format": "path",
+                    "format": "directory-path",
                     "exists": true,
                     "fa_icon": "fas fa-bezier-curve",
                     "description": "Path to directory or tar.gz archive for pre-built STAR index. Will be build if not exist"
@@ -229,59 +203,6 @@
                     "fa_icon": "fas fa-bezier-curve",
                     "description": "Path to directory fa file for pre-built SALMON index. Will be build if not exist"
                 },
-                "star_arriba_index": {
-                    "type": "string",
-                    "format": "path",
-                    "exists": true,
-                    "fa_icon": "fas fa-bezier-curve",
-                    "description": "Path to directory or tar.gz archive for pre-built STAR index build for arriba. This index should be integrated with viral genome. Will be build if not exist, provide refseq_viral_genome "
-                },
-                "refseq_viral_genome": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "mimetype": "text/plain",
-                    "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$",
-                    "description": "Path to REFSEQ VIRAL FASTA genome file.",
-                    "help_text": "This parameter is *mandatory* if `--star_arriba_index` or '--fasta_with_virus' is not specified. If you don't have a star_arriba_index or fasta_with_virus available this will be generated for you automatically.",
-                    "fa_icon": "far fa-file-code"
-                },
-                "blacklist": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "mimetype": "text/plain",
-                    "pattern": "^\\S+\\.tsv(\\.gz)?$",
-                    "description": "Path to tsv file. Blacklist to remove recurrent false positive fusion calls in arriba",
-                    "fa_icon": "far fa-file-code"
-                },
-                "knownfusions": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "mimetype": "text/plain",
-                    "pattern": "^\\S+\\.tsv(\\.gz)?$",
-                    "description": "Path to tsv file. file with known fusions for improved sensitivity in arriba",
-                    "fa_icon": "far fa-file-code"
-                },
-                "proteinDomains": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "mimetype": "text/plain",
-                    "pattern": "^\\S+\\.gff3$",
-                    "description": "Protein domains in GFF3 format to annotate domains retained in fusions in arriba.",
-                    "fa_icon": "far fa-file-code"
-                },
-                "cytobands": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "mimetype": "text/plain",
-                    "pattern": "^\\S+\\.tsv$",
-                    "description": "Path to tsv file. file with cytobands to draw ideograms in fusion plotsin arriba",
-                    "fa_icon": "far fa-file-code"
-                },
                 "igenomes_ignore": {
                     "type": "boolean",
                     "description": "Do not load the iGenomes reference config.",
@@ -296,6 +217,106 @@
                     "fa_icon": "fas fa-ban",
                     "hidden": true,
                     "default": "s3://ngi-igenomes/igenomes/"
+                },
+                "fai": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.fai$",
+                    "description": "Path to FASTA index (.fai). Generated if not provided.",
+                    "fa_icon": "far fa-file-code"
+                }
+            }
+        },
+        "arriba_options": {
+            "title": "Arriba options",
+            "type": "object",
+            "fa_icon": "fas fa-random",
+            "description": "Gene fusion detection with Arriba (nf-arriba style alignment with viral contigs).",
+            "properties": {
+                "star_arriba_index": {
+                    "type": "string",
+                    "format": "path",
+                    "exists": true,
+                    "fa_icon": "fas fa-bezier-curve",
+                    "description": "Path to directory or tar.gz archive for pre-built STAR index build for arriba. This index should be integrated with viral genome. Will be build if not exist, provide refseq_viral_genome "
+                },
+                "fasta_with_virus": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.fn?a(sta)?$",
+                    "description": "Path to FASTA genome file.",
+                    "help_text": "This parameter is *mandatory* if `ignore_viruses` list viruses, AND  `refseq_viral_genome` is not specified. If `ignore_viruses` is false, `fasta_with_virus` and `refseq_viral_genome` can be ignored ",
+                    "fa_icon": "far fa-file-code"
+                },
+                "arriba_gtf": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.gtf(\\.gz)?$",
+                    "description": "Path to ARRIBA Genecode GTF annotation file.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "refseq_viral_genome": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$",
+                    "description": "Path to REFSEQ VIRAL FASTA genome file.",
+                    "help_text": "This parameter is *mandatory* if `--star_arriba_index` or '--fasta_with_virus' is not specified. If you don't have a star_arriba_index or fasta_with_virus available this will be generated for you automatically.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "arriba_blacklist": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.tsv(\\.gz)?$",
+                    "description": "Path to tsv file. Blacklist to remove recurrent false positive fusion calls in arriba",
+                    "fa_icon": "far fa-file-code"
+                },
+                "arriba_known_fusions": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.tsv(\\.gz)?$",
+                    "description": "Path to tsv file. file with known fusions for improved sensitivity in arriba",
+                    "fa_icon": "far fa-file-code"
+                },
+                "arriba_protein_domains": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.gff3$",
+                    "description": "Protein domains in GFF3 format to annotate domains retained in fusions in arriba.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "arriba_cytobands": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.tsv$",
+                    "description": "Path to tsv file. file with cytobands to draw ideograms in fusion plotsin arriba",
+                    "fa_icon": "far fa-file-code"
+                },
+                "viral_contigs": {
+                    "type": "string",
+                    "default": "^[AN]C_",
+                    "description": "Regular expression matching the names of viral contigs in the reference.",
+                    "fa_icon": "fas fa-virus"
+                },
+                "ignore_viruses": {
+                    "type": "string",
+                    "default": "Coliphage",
+                    "description": "Regular expression of viral contigs to remove from the results (e.g. PhiX/Coliphage). Set to an empty string to disable the viral branch.",
+                    "fa_icon": "fas fa-virus-slash"
                 }
             }
         },
@@ -366,7 +387,14 @@
                     "description": "Method used to save pipeline results to output directory.",
                     "help_text": "The Nextflow `publishDir` option specifies which intermediate files should be saved to the output directory. This option tells the pipeline what method should be used to move these files. See [Nextflow docs](https://www.nextflow.io/docs/latest/process.html#publishdir) for details.",
                     "fa_icon": "fas fa-copy",
-                    "enum": ["symlink", "rellink", "link", "copy", "copyNoFollow", "move"],
+                    "enum": [
+                        "symlink",
+                        "rellink",
+                        "link",
+                        "copy",
+                        "copyNoFollow",
+                        "move"
+                    ],
                     "hidden": true
                 },
                 "max_multiqc_email_size": {
@@ -422,7 +450,10 @@
                     "hidden": true
                 },
                 "help": {
-                    "type": ["boolean", "string"],
+                    "type": [
+                        "boolean",
+                        "string"
+                    ],
                     "description": "Display the help message."
                 },
                 "help_full": {
@@ -442,6 +473,9 @@
         },
         {
             "$ref": "#/$defs/reference_genome_options"
+        },
+        {
+            "$ref": "#/$defs/arriba_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

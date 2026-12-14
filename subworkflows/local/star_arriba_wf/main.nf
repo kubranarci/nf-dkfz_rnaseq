@@ -31,10 +31,10 @@ workflow STAR_ARRIBA_WF {
     multiqc_files = channel.empty()
 
     // Flag helper to ensure the string contains real data
-    def has_virus_list = params.ignoreViruses != null && params.ignoreViruses != "" && params.ignoreViruses != "false"
+    def has_virus_list = params.ignore_viruses != null && params.ignore_viruses != "" && params.ignore_viruses != "false"
 
     // 1. Download missing assets if a virus list is specified
-    if ((!params.fasta_with_virus || !params.blacklist || !params.cytobands || !params.knownFusions || !params.proteinDomains) && has_virus_list) {
+    if ((!params.fasta_with_virus || !params.arriba_blacklist || !params.arriba_cytobands || !params.arriba_known_fusions || !params.arriba_protein_domains) && has_virus_list) {
         ARRIBA_DOWNLOAD(
             params.genome
         )

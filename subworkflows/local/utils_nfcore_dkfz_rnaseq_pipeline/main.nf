@@ -97,8 +97,8 @@ workflow PIPELINE_INITIALISATION {
                 .map { group_key, metas, fastqs ->
                     return [ group_key, metas, fastqs.flatten() ]
                 }
-                .map { input ->
-                    validateInputSamplesheet(input)
+                .map { grouped ->
+                    validateInputSamplesheet(grouped)
                 }
                 .set { ch_samplesheet }
 
@@ -152,8 +152,8 @@ def validateInputParameters() {
 //
 // Validate channels from input samplesheet
 //
-def validateInputSamplesheet(input) {
-    def (metas, fastqs) = input[1..2]
+def validateInputSamplesheet(grouped) {
+    def (metas, fastqs) = grouped[1..2]
 
     // Check that multiple runs of the same sample are of the same datatype i.e. single-end / paired-end
     def endedness_ok = metas.collect{ meta -> meta.single_end }.unique().size == 1

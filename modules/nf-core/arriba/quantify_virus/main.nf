@@ -22,7 +22,7 @@ process ARRIBA_QUANTIFY_VIRUS {
     def prefix = task.ext.prefix ?: "${meta.id}"
 
     """
-    export VIRAL_CONTIGS='${params.viralContigs}'
+    export VIRAL_CONTIGS='${params.viral_contigs}'
 
     HAS_VIRUS=\$(samtools idxstats ${bam} | awk -v vc="\$VIRAL_CONTIGS" '\$3>0 && match(\$1,vc) {print \$1}' | head -n 1)
 

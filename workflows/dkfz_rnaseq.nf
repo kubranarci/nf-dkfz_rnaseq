@@ -50,10 +50,10 @@ workflow DKFZ_RNASEQ {
     star_arriba_index_ch    = params.star_arriba_index     ? channel.fromPath(params.star_arriba_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     arriba_gtf_ch           = params.arriba_gtf            ? channel.fromPath(params.arriba_gtf, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     viral_ch                = params.refseq_viral_genome   ? channel.fromPath(params.refseq_viral_genome, checkIfExists: true).collect() : channel.empty()
-    knownfusions_ch         = params.knownfusions          ? channel.fromPath(params.knownfusions, checkIfExists: true).collect() : channel.empty()
-    blacklist_ch            = params.blacklist             ? channel.fromPath(params.blacklist, checkIfExists: true).collect() : channel.empty()
-    protein_domains_ch      = params.proteinDomains        ? channel.fromPath(params.proteinDomains, checkIfExists: true).collect() : channel.empty()
-    cytobands_ch            = params.cytobands             ? channel.fromPath(params.cytobands, checkIfExists: true).collect() : channel.empty()
+    knownfusions_ch         = params.arriba_known_fusions          ? channel.fromPath(params.arriba_known_fusions, checkIfExists: true).collect() : channel.empty()
+    blacklist_ch            = params.arriba_blacklist             ? channel.fromPath(params.arriba_blacklist, checkIfExists: true).collect() : channel.empty()
+    protein_domains_ch      = params.arriba_protein_domains        ? channel.fromPath(params.arriba_protein_domains, checkIfExists: true).collect() : channel.empty()
+    cytobands_ch            = params.arriba_cytobands             ? channel.fromPath(params.arriba_cytobands, checkIfExists: true).collect() : channel.empty()
 
     ch_versions = channel.empty()
     ch_multiqc_files = channel.empty()
@@ -133,7 +133,7 @@ workflow DKFZ_RNASEQ {
     }
     else
     {
-        if (!params.ignoreViruses){
+        if (!params.ignore_viruses){
             star_arriba_index_ch = star_ch
         }
         STAR_ARRIBA_WF(

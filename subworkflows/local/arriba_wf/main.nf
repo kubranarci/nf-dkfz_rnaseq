@@ -45,7 +45,7 @@ workflow ARRIBA_WF {
 
     bams_ch = SAMTOOLS_SORT.out.bam.join(SAMTOOLS_SORT.out.bai)
 
-    if (params.viralContigs){
+    if (params.viral_contigs){
         ARRIBA_QUANTIFY_VIRUS(
             bams_ch
             )

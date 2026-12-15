@@ -68,7 +68,7 @@ A sample can have only one STAR BAM (merge lanes first); FASTQ and BAM rows cann
 
 ## Reference files
 
-Only `--fasta` and `--gtf` (or `--genome`) are required. With `--genome`, `--fasta`, `--fai`, `--gtf` and `--star` come from iGenomes (`conf/igenomes.config`), unless `--fasta` or `--fai` is given: then iGenomes is not used for any of them, so local references are never combined with iGenomes files. `--igenomes_ignore` switches iGenomes off completely. Everything else the enabled tools need is built in one place (`PREPARE_GENOME`) when it is not given, and published to `<outdir>/genome` and `<outdir>/indexes`. Every run writes `<outdir>/genome/references.yaml` with the paths of all references it used.
+Only `--fasta` and `--gtf` (or `--genome`) are required. With `--genome`, `--fasta`, `--fai`, `--gtf` and `--star` come from iGenomes (`conf/igenomes.config`), unless both `--fasta` and `--fai` are given: then iGenomes is not used for any of them, so that local genome is never combined with iGenomes files. `--igenomes_ignore` switches iGenomes off completely. Everything else the enabled tools need is built in one place (`PREPARE_GENOME`) when it is not given, and published to `<outdir>/genome` and `<outdir>/indexes`. Every run writes `<outdir>/genome/references.yaml` with the paths of all references it used.
 
 Recommended for production: build the references once per genome / annotation / tool version, then always run with them and `--references given`, so nothing is rebuilt:
 

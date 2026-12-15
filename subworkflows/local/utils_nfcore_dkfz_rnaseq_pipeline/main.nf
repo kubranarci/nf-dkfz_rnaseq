@@ -262,13 +262,13 @@ def isSkipped(String tool) {
 // Get attribute from genome config file e.g. fasta
 //
 //
-// iGenomes is not used at all when the user gives local genome files (--fasta or --fai):
-// a local genome is never combined with an iGenomes STAR index or annotation. A value that
+// iGenomes is not used at all when the user gives both local genome files, --fasta and --fai:
+// that local genome is never combined with an iGenomes STAR index or annotation. A value that
 // equals the iGenomes path was filled in by an earlier call in main.nf, not by the user.
 //
 def getGenomeAttribute(attribute) {
     def igenome = params.genomes && params.genome ? params.genomes[ params.genome ] : null
-    def user_genome = [ 'fasta', 'fai' ].any { key -> params[key] && params[key] != igenome?.get(key) }
+    def user_genome = [ 'fasta', 'fai' ].every { key -> params[key] && params[key] != igenome?.get(key) }
     if (user_genome) {
         return null
     }

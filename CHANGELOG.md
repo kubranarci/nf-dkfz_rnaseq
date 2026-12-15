@@ -23,7 +23,7 @@ Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING
 - Cluster tests split: `test_cluster` on an ENCODE GM12878 subsample (`tests/cluster/prepare_gm12878.sh`) for the expression part, `test_cluster_arriba` on the nf-arriba test reads for Arriba
 - RSEM off by default (`--run_rsem`); it needs `--adapters none`, because STAR's adapter clipping soft clips bases in the transcriptome BAM, which RSEM rejects (warning and RSEM skipped otherwise). `--quantMode TranscriptomeSAM` only when RSEM runs
 - iGenomes is not used when both `--fasta` and `--fai` are given: that local genome is never combined with iGenomes files
-- Tests: unit tests for the local modules (GTF_EXCLUDE, GTF_COLLAPSE, DEXSEQ_ANNOTATION, QC_JSON, KALLISTO_RESCALE, FKPM_CALCULATOR(_DEXSEQ), ARRIBA_SOPHIA_SVS) and the helper functions with fixtures in `tests/data/unit`; `tests/stub.nf.test` with six pipeline scenarios; assertion-based `tests/default.nf.test`; DKFZ cluster tests in `tests/cluster/` (`nf-test.cluster.config`, excluded from CI); profiles `test_cluster` and `test_cluster_arriba`
+- Tests: unit tests for the local modules (GTF_EXCLUDE, GTF_COLLAPSE, DEXSEQ_ANNOTATION, QC_JSON, KALLISTO_RESCALE, FKPM_CALCULATOR(_DEXSEQ), ARRIBA_SOPHIA_SVS, FINGERPRINTING) and the helper functions with fixtures in `tests/data/unit`; `tests/stub.nf.test` with six pipeline scenarios; assertion-based `tests/default.nf.test`; DKFZ cluster tests in `tests/cluster/` (`nf-test.cluster.config`, excluded from CI); profiles `test_cluster` and `test_cluster_arriba`
 - `docs/differences_to_original.md`: all differences to DKFZ-ODCF/RNAseqWorkflow and DKFZ-ODCF/nf-arriba; PR template checkbox to keep it current
 
 ### `Fixed`
@@ -37,6 +37,7 @@ Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING
 - FPKM/TPM and Kallisto rescaled TPM values changed in the last digits between runs (Perl hash order in sums)
 - `--skip_tools` matched substrings (`rnaseqc` switched off all QC); skipping STAR or RNA-SeQC crashed the pipeline
 - RustQC strandedness hard-coded to `forward` (now `unstranded`, as the original sets no strandedness)
+- Fingerprinting (`bsnp.py`) failed with pysam 0.22 (`PileupRead.qpos` removed): uses `query_position`, skips spliced reads without a base at the SNP, and applies the base-quality filter `--baseQ 20`, which the original never applied (Python 2 str/int comparison)
 - RustQC failed on BAMs without any duplicate-flagged reads (e.g. small test data): `--skip-dup-check`, the BAM is always duplicate marked by sambamba before
 - Schema keys that never matched a parameter (`genecode_*`, trailing spaces)
 

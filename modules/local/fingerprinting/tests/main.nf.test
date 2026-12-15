@@ -1,0 +1,52 @@
+nextflow_process {
+
+    name "Test Process FINGERPRINTING"
+    script "../main.nf"
+    process "FINGERPRINTING"
+    tag "modules"
+    tag "modules_local"
+    tag "fingerprinting"
+
+    // tests/data/unit/bsnp_spliced.bam: SNP chr1:1000 (ref A, alt G) covered by
+    //   a spliced read spanning the SNP with its N gap (no base there),
+    //   ref A at Q40, alt G at Q40, alt G at Q10, alt G at Q15
+    test("allele counts: spliced read skipped, bases below --baseQ 20 not counted") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ],
+                             file("${projectDir}/tests/data/unit/bsnp_spliced.bam", checkIfExists: true),
+                             file("${projectDir}/tests/data/unit/bsnp_spliced.bam.bai", checkIfExists: true) ]
+                input[1] = file("${projectDir}/tests/data/unit/bsnp_sites.bed", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            def calls = path(process.out.txt[0][1]).readLines().findAll { line -> !line.startsWith('#') }
+            assertAll(
+                { assert process.success },
+                // sample, chrom, pos, *, snp, ref count, alt count, ref fraction
+                { assert calls == [ "sample\tchr1\t1000\t*\trs1\t1\t1\t0.500" ] }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ],
+                             file("${projectDir}/tests/data/unit/bsnp_spliced.bam", checkIfExists: true),
+                             file("${projectDir}/tests/data/unit/bsnp_spliced.bam.bai", checkIfExists: true) ]
+                input[1] = file("${projectDir}/tests/data/unit/bsnp_sites.bed", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+        }
+    }
+}

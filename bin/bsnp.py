@@ -15,6 +15,18 @@
 #
 # automatically detects if contigs are named "chr1" or "1" in alignment file.
 # in strand-specific WGBS sequencing data only the strand not affected by conversion is considered.
+#
+# Changes in nf-rnaseqprofiling (origin: DKFZ-ODCF/RNAseqWorkflow, resources/analysisTools/rnaseqworkflow/bsnp.py):
+#   - Python 3 (the original ran under Python 2.7) and pysam >= 0.22: PileupRead.qpos is now
+#     PileupRead.query_position.
+#   - Base-quality filter (-Q/--baseQ, default 20) now works. The original compared the quality
+#     character with a number (qual[qpos] < baseQ+33); Python 2 evaluates a str < int comparison as
+#     False, so no base was ever skipped. Now bases with a Phred quality below --baseQ are skipped,
+#     as the option's help text says. Allele counts can therefore be lower than in the original.
+#   - Reads that span the SNP position with a splice gap (N in the CIGAR, is_refskip) are skipped:
+#     they have no base at the position (query_position is None).
+#   - pileup(..., min_base_quality=0): newer pysam drops bases below quality 13 in pileup() by
+#     default; --baseQ is the only base-quality filter.
 
 def mod_bsnp(sysargv):
 	import sys
@@ -99,7 +111,9 @@ def mod_bsnp(sysargv):
 		snpsv += [ls[3]]
 		for rg in rgs: c[rg][snp[-1]] = [0, 0]
 		
-		for pileupcolumn in samfileIN.pileup(snp[0], start=snp[1]-5, end=snp[1]+3):
+		# min_base_quality=0: pysam >= 0.10 drops bases below quality 13 in pileup() by default;
+		# base quality is filtered only by --baseQ below, as in the original
+		for pileupcolumn in samfileIN.pileup(snp[0], start=snp[1]-5, end=snp[1]+3, min_base_quality=0):
 			if pileupcolumn.pos == snp[1]-1:
 
 				if args.trimPE:												# trim overlapping PE reads: check if qname occurs more than once
@@ -126,13 +140,14 @@ def mod_bsnp(sysargv):
 							elif snp[3] == "G" or snp[4] == "G":
 								if pileupread.alignment.is_read1 == pileupread.alignment.is_reverse: continue
 			
-						if pileupread.alignment.qual[pileupread.qpos] < (args.baseQ+33): continue
+						if pileupread.is_refskip: continue					# spliced read: no base at this position
+						if pileupread.alignment.query_qualities[pileupread.query_position] < args.baseQ: continue
 						if pileupread.alignment.mapq < args.mapQ: continue	# check for minimum mapQ and baseQ
 						
-						if pileupread.alignment.seq[pileupread.qpos] == snp[3]:
+						if pileupread.alignment.seq[pileupread.query_position] == snp[3]:
 							if rg: c[rg][snp[-1]][0] += 1					# count
 							c["combined"][snp[-1]][0] += 1
-						elif pileupread.alignment.seq[pileupread.qpos] == snp[4]:
+						elif pileupread.alignment.seq[pileupread.query_position] == snp[4]:
 							if rg: c[rg][snp[-1]][1] += 1
 							c["combined"][snp[-1]][1] += 1
 						

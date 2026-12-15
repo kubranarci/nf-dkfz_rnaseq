@@ -38,7 +38,7 @@ Each difference is tagged:
 | RNA-SeQC | 1.1.8, `GENE_MODELS_NOGENE` | – | 2.4.2, collapsed gene model | Changed (results) |
 | QC JSON | `qcJson` | – | `qcJson.pl`, reads RNA-SeQC 1 and 2 | Changed (technical) |
 | Qualimap | off by default | – | on by default, non-strand-specific as before | Changed (technical) |
-| Fingerprinting | `bsnp.py` (Python 2) | – | `bsnp.py` (Python 3) | Same |
+| Fingerprinting | `bsnp.py` (Python 2) | – | `bsnp.py` (Python 3), base-quality filter active | Fixed in original |
 | featureCounts + FPKM/TPM | subread 1.6.5, `-s 0/1/2` | – | subread 2.0.6, `-s 0/1/2`, `--countReadPairs` | Same (see entry) |
 | DEXSeq exon counts | subread 1.6.5 | – | subread 2.0.6 | Same |
 | Kallisto | 0.46.0, off by default | – | 0.51.1, on by default | Changed (results) |
@@ -209,9 +209,18 @@ The original started RNA-SeQC twice per sample into the same directory: once ins
 - Output is valid JSON in all cases. The original wrote a trailing comma when the last value was `NaN`. Non-numeric values are now quoted.
 - Output for RNA-SeQC 1 input is identical to the original script's (checked).
 
-### 4.3 Fingerprinting — Same
+### 4.3 Fingerprinting — Fixed in original
 
-Same `bsnp.py`. Ported to Python 3: the only change is the `argparse` version option. It runs only when `--fingerprinting_sites` is given, as `runFingerprinting=true` required a sites file in the original.
+`bsnp.py` of RNAseqWorkflow (`resources/analysisTools/rnaseqworkflow/bsnp.py`), ported to Python 3 and pysam 0.22. It runs only when `--fingerprinting_sites` is given, as `runFingerprinting=true` required a sites file in the original. Changes:
+
+| | RNAseqWorkflow | This pipeline |
+| - | -------------- | ------------- |
+| Interpreter, pysam | Python 2.7.9, old pysam | Python 3, pysam 0.22.0 (`argparse` version option adapted; `PileupRead.qpos` is now `query_position`) |
+| Base-quality filter (`-Q/--baseQ`, default 20) | **never applied**: `qual[qpos] < baseQ+33` compares a quality character with a number, which Python 2 always evaluates as False | applied: bases with Phred quality below 20 are not counted, as the option's help text says |
+| Reads spanning the SNP with a splice gap (`N` in the CIGAR) | not distinguished | skipped: they have no base at the position (in pysam >= 0.22 their position is undefined and the script would stop) |
+| pysam's own base-quality cut-off in `pileup()` | none in the old pysam | switched off (`min_base_quality=0`; newer pysam drops bases below 13 by default), so `--baseQ` is the only base-quality filter |
+
+**Effect:** the reference/alternative allele counts in `<id>.bsnp.txt` can be lower than in a Roddy run on the same BAM, because low-quality bases are no longer counted. Allele frequencies of well-covered SNPs are expected to stay close; positions covered only by low-quality bases can change from covered to not covered. Compare fingerprints across both pipelines with care.
 
 ### 4.4 Qualimap — Changed (results)
 
@@ -377,3 +386,4 @@ The exact versions of every run are in `pipeline_info/rnaseqprofiling_software_m
 - Kallisto `abundance.rescaled.tsv`: differs on purpose (6.5); `abundance.tsv` differs only by the Kallisto version.
 - Arriba: version 2.5.0, and in integrated mode protein domains are also passed to Arriba (7.1).
 - Read group IDs and LB values differ (3.7), which can matter for tools that merge BAMs.
+- Fingerprints (`bsnp.txt`): bases below quality 20 are not counted any more (4.3), so allele counts can be lower than in Roddy runs.

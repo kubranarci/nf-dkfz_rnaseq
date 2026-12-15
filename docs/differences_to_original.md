@@ -223,7 +223,7 @@ sambamba flagstat on the duplicate-marked main BAM, as in the original.
 
 ### 4.6 RustQC — Added
 
-Runs non-strand-specific (`--stranded unstranded`): the original sets no library strandedness.
+Runs non-strand-specific (`--stranded unstranded`): the original sets no library strandedness. Its duplicate-flag check is switched off (`--skip-dup-check`): the BAM is always duplicate marked by sambamba first, and the check fails on libraries without any duplicates.
 
 ## 5. featureCounts and FPKM/TPM tables
 

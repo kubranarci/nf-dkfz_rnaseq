@@ -36,6 +36,7 @@ Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING
 - FPKM/TPM and Kallisto rescaled TPM values changed in the last digits between runs (Perl hash order in sums)
 - `--skip_tools` matched substrings (`rnaseqc` switched off all QC); skipping STAR or RNA-SeQC crashed the pipeline
 - RustQC strandedness hard-coded to `forward` (now `unstranded`, as the original sets no strandedness)
+- RustQC failed on BAMs without any duplicate-flagged reads (e.g. small test data): `--skip-dup-check`, the BAM is always duplicate marked by sambamba before
 - Schema keys that never matched a parameter (`genecode_*`, trailing spaces)
 
 ### `Dependencies`

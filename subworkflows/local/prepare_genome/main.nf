@@ -57,7 +57,8 @@ workflow PREPARE_GENOME {
     //
     // Gene models excluded from library size estimation (chrX, chrY, chrM and rRNA genes)
     //
-    def need_exclude = !isSkipped('featurecounts') || !isSkipped('dexseq') || !isSkipped('kallisto')
+    def star_runs    = !isSkipped('star')
+    def need_exclude = (star_runs && (!isSkipped('featurecounts') || !isSkipped('dexseq'))) || !isSkipped('kallisto')
     ch_exclude_gtf = channel.empty()
     if (params.gencode_exclude) {
         ch_exclude_gtf = channel.value(fileWithMeta(params.gencode_exclude))
@@ -72,7 +73,7 @@ workflow PREPARE_GENOME {
     ch_dexseq_gff = channel.empty()
     if (params.gencode_dexseq) {
         ch_dexseq_gff = channel.value(fileWithMeta(params.gencode_dexseq))
-    } else if (!isSkipped('dexseq')) {
+    } else if (star_runs && !isSkipped('dexseq')) {
         DEXSEQ_ANNOTATION(ch_annotation_gtf)
         ch_dexseq_gff = DEXSEQ_ANNOTATION.out.gff.collect()
     }
@@ -83,7 +84,7 @@ workflow PREPARE_GENOME {
     ch_rnaseqc_gtf = channel.empty()
     if (params.rnaseqc_gtf) {
         ch_rnaseqc_gtf = channel.value(fileWithMeta(params.rnaseqc_gtf))
-    } else if (!isSkipped('qc') && !isSkipped('rnaseqc')) {
+    } else if (star_runs && !isSkipped('qc') && !isSkipped('rnaseqc')) {
         GTF_COLLAPSE(ch_annotation_gtf)
         ch_rnaseqc_gtf = GTF_COLLAPSE.out.gtf.collect()
     }

@@ -34,10 +34,10 @@
                 },
                 "skip_tools": {
                     "type": "string",
-                    "description": "Skip tools",
-                    "errorMessage": "A wrong input has been detected. Should be a comma-separated list of one or more of the following options: star, kallisto, rnaseqc, qualimap, feature_counts, dexseq, arriba, qcjson, fingerprinting",
-                    "pattern": "^((star|kallisto|salmon|rnaseqc|qualimap|featurecounts|dexseq|arriba|qcjson|fingerprinting|qc|rustqc)?,?)*(?<!,)$",
-                    "fa_icon": "fas fa-folder-open"
+                    "description": "Comma-separated list of tools to skip: fastqc, star, qc, fingerprinting, rnaseqc, qualimap, rustqc, qcjson, featurecounts, dexseq, arriba, rsem, salmon, kallisto. 'qc' skips all alignment QC; without 'star' only FastQC, Salmon, Kallisto and standalone Arriba run.",
+                    "errorMessage": "Should be a comma-separated list of: fastqc, star, qc, fingerprinting, rnaseqc, qualimap, rustqc, qcjson, featurecounts, dexseq, arriba, rsem, salmon, kallisto",
+                    "pattern": "^((fastqc|star|qc|fingerprinting|rnaseqc|qualimap|rustqc|qcjson|featurecounts|dexseq|arriba|rsem|salmon|kallisto)?,?)*(?<!,)$",
+                    "fa_icon": "fas fa-forward"
                 },
                 "run_kallisto": {
                     "type": "string",

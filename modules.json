@@ -82,13 +82,6 @@
                             "modules"
                         ]
                     },
-                    "rseqc/inferexperiment": {
-                        "branch": "master",
-                        "git_sha": "7b3452a23773f687ededb4befd037920e5a51341",
-                        "installed_by": [
-                            "modules"
-                        ]
-                    },
                     "rustqc": {
                         "branch": "master",
                         "git_sha": "6d46786420b4d7bc88eba026eb389c0c5535d120",
@@ -123,6 +116,11 @@
                         "installed_by": [
                             "modules"
                         ]
+                    },
+                    "samtools/collatefastq": {
+                        "branch": "master",
+                        "git_sha": "9804fc814f848fd7100b2203e35ff6d5321d031f",
+                        "installed_by": ["modules"]
                     },
                     "samtools/faidx": {
                         "branch": "master",

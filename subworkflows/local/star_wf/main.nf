@@ -42,6 +42,10 @@ workflow STAR_WF {
                 .map { _meta, reads -> readLengthFromFastq([ reads ].flatten()[0]) }
                 .max()
                 .map { read_length ->
+                    if (!read_length) {
+                        log.warn "STAR index: could not determine the read length, using --sjdbOverhang 100."
+                        return 100
+                    }
                     def overhang = Math.max(read_length - 1, 1)
                     log.info "STAR index: --sjdbOverhang ${overhang} (longest sampled read: ${read_length} bp)"
                     overhang

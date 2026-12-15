@@ -83,14 +83,17 @@ workflow PIPELINE_INITIALISATION {
     //
     channel
         .fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
-        .map { meta, fastq_1, fastq_2 ->
-            def group_key = "${meta.sample}_${meta.status}_rep${meta.replica}" 
-            
+        .map { meta, fastq_1, fastq_2, bam ->
+            def group_key = "${meta.sample}_${meta.status}_rep${meta.replica}"
+
             def new_meta = meta + [id: group_key]
-            if (!fastq_2) {
-                return [ group_key, new_meta + [ single_end:true ], [ fastq_1 ] ]
+            if (bam) {
+                // re-alignment from BAM: converted to FASTQ in BAM_TO_FASTQ, layout detected there
+                return [ group_key, new_meta + [ from_bam: true, single_end: null ], [ bam ] ]
+            } else if (!fastq_2) {
+                return [ group_key, new_meta + [ from_bam: false, single_end:true ], [ fastq_1 ] ]
             } else {
-                return [ group_key, new_meta + [ single_end:false ], [ fastq_1, fastq_2 ] ]
+                return [ group_key, new_meta + [ from_bam: false, single_end:false ], [ fastq_1, fastq_2 ] ]
             }
         }
         .groupTuple(by: [0]) 
@@ -155,6 +158,11 @@ def validateInputParameters() {
 def validateInputSamplesheet(grouped) {
     def (metas, fastqs) = grouped[1..2]
 
+    // FASTQ and BAM input cannot be mixed within one sample
+    if (metas.collect { meta -> meta.from_bam }.unique().size() > 1) {
+        error("Please check input samplesheet -> Runs of a sample must all be FASTQ or all be BAM: ${metas[0].id}")
+    }
+
     // Check that multiple runs of the same sample are of the same datatype i.e. single-end / paired-end
     def endedness_ok = metas.collect{ meta -> meta.single_end }.unique().size == 1
     if (!endedness_ok) {
@@ -189,6 +197,9 @@ def validateInputSamplesheet(grouped) {
 //
 def readLengthFromFastq(fastq) {
     def n_reads = 1000
+    if (fastq.exists() && fastq.size() == 0) {
+        return 0
+    }
     def input = fastq.newInputStream()
     if (fastq.name.endsWith('.gz')) {
         input = new java.util.zip.GZIPInputStream(input)

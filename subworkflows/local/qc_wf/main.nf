@@ -66,8 +66,12 @@ workflow QC_WF {
     }else if (isSkipped("rnaseqc")){
         log.warn "The QC JSON report needs RNA-SeQC metrics: skipping it because rnaseqc is skipped."
     }else{
+        // join on the sample id: the metas of the two channels may differ
         QC_JSON(
-            ch_rnaseqc_metrics.join(flagstat)
+            ch_rnaseqc_metrics
+                .map { meta, metrics -> [ meta.id, meta, metrics ] }
+                .join(flagstat.map { meta, stats -> [ meta.id, stats ] })
+                .map { _id, meta, metrics, stats -> [ meta, metrics, stats ] }
         )
         versions = versions.mix(QC_JSON.out.versions)  
         multiqc_files = multiqc_files.mix(QC_JSON.out.json)

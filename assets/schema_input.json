@@ -29,6 +29,13 @@
                 "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
                 "errorMessage": "FastQ file for reads 2 cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
             },
+            "bam": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.bam$",
+                "errorMessage": "BAM file to re-align instead of FASTQ files: must have the extension '.bam' and cannot contain spaces"
+            },
             "status": {
                 "type": "string",
                 "pattern": "^\\S+$",
@@ -79,12 +86,41 @@
         },
         "required": [
             "sample",
-            "fastq_1",
             "status",
             "replica",
             "library",
             "platform_unit"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "anyOf": [
+            {
+                "required": [
+                    "fastq_1"
+                ]
+            },
+            {
+                "required": [
+                    "bam"
+                ]
+            }
+        ],
+        "dependentSchemas": {
+            "bam": {
+                "not": {
+                    "anyOf": [
+                        {
+                            "required": [
+                                "fastq_1"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "fastq_2"
+                            ]
+                        }
+                    ]
+                }
+            }
+        }
     }
 }

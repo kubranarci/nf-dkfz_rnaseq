@@ -19,6 +19,7 @@ include { SALMON_WF              } from '../subworkflows/local/salmon_wf/main'
 include { FEATURECOUNTS_WF as FEATURECOUNTS_PLAIN   } from '../subworkflows/local/featurecounts_wf/main'
 include { FEATURECOUNTS_WF as  FEATURECOUNTS_DEXSEQ } from '../subworkflows/local/featurecounts_wf/main'
 include { PREPARE_GENOME            } from '../subworkflows/local/prepare_genome/main'
+include { BAM_TO_FASTQ              } from '../subworkflows/local/bam_to_fastq/main'
 include { isSkipped                 } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
 
 /*
@@ -30,8 +31,18 @@ include { isSkipped                 } from '../subworkflows/local/utils_nfcore_d
 workflow DKFZ_RNASEQ {
 
     take:
-    ch_samplesheet // channel: samplesheet read in from --input
+    ch_input // channel: samplesheet read in from --input
     main:
+
+    //
+    // SUBWORKFLOW: samples given as BAM are converted back to FASTQ (re-alignment)
+    //
+    ch_input_by_type = ch_input.branch { meta, _files ->
+        bam: meta.from_bam
+        fastq: true
+    }
+    BAM_TO_FASTQ(ch_input_by_type.bam)
+    ch_samplesheet = ch_input_by_type.fastq.mix(BAM_TO_FASTQ.out.reads)
 
     //
     // SUBWORKFLOW: resolve or derive all reference files
@@ -61,7 +72,7 @@ workflow DKFZ_RNASEQ {
     ch_multiqc_files = channel.empty()
 
     if (isSkipped("fastqc")) {
-        log.warn "Skipping FASTQC as requested with --skip_tools. Use with caution."
+        log.info "Skipping FastQC as requested with --skip_tools."
     } else {
         FASTQC (
             ch_samplesheet
@@ -69,11 +80,19 @@ workflow DKFZ_RNASEQ {
         ch_multiqc_files = ch_multiqc_files.mix(FASTQC.out.html.map{ _meta, files -> files })
         ch_versions = ch_versions.mix(FASTQC.out.versions)
     }
-    // add feature: skip_alignmnet
-    // TODO: start from bam files skipping star
-    // 
-    if (isSkipped("star")) {
-        log.warn "Skipping STAR alignment as requested with --skip_tools. Downstream steps that depend on STAR output will likely fail, so use with caution."
+    //
+    // Without STAR only the FASTQ based tools run (FastQC, Salmon, Kallisto, standalone Arriba).
+    // Re-alignment of existing BAM files: give them in the samplesheet 'bam' column instead.
+    //
+    def run_star = !isSkipped("star")
+    ch_mkdup_bam      = channel.empty()
+    ch_unsorted_bam   = channel.empty()
+    ch_transcript_bam = channel.empty()
+    ch_flagstat       = channel.empty()
+    ch_main_star_index = star_ch
+
+    if (!run_star) {
+        log.warn "Skipping STAR alignment as requested with --skip_tools: alignment QC, featureCounts, DEXSeq, RSEM and Arriba (integrated mode) are not run."
     } else {
         STAR_WF (
             ch_samplesheet,
@@ -84,30 +103,39 @@ workflow DKFZ_RNASEQ {
         ch_multiqc_files = ch_multiqc_files.mix(STAR_WF.out.multiqc_files.map{ _meta, files -> files })
         ch_versions = ch_versions.mix(STAR_WF.out.versions)
 
+        ch_mkdup_bam       = STAR_WF.out.ch_star_sorted_mkdup_bam
+        ch_unsorted_bam    = STAR_WF.out.ch_star_unsorted_bam
+        ch_transcript_bam  = STAR_WF.out.ch_star_transcripts
+        ch_flagstat        = STAR_WF.out.flagstat
+        ch_main_star_index = STAR_WF.out.index
     }
 
-    if (isSkipped("qc")) {
-        log.warn "Skipping all alignment QC (fingerprinting, RNA-SeQC, Qualimap, RustQC, QC JSON) as requested with --skip_tools."
+    if (!run_star) {
+        // reported above
+    } else if (isSkipped("qc")) {
+        log.info "Skipping all alignment QC (fingerprinting, RNA-SeQC, Qualimap, RustQC, QC JSON) as requested with --skip_tools."
     } else {
         QC_WF(
-            STAR_WF.out.ch_star_sorted_mkdup_bam,
-            STAR_WF.out.ch_star_unsorted_bam,
+            ch_mkdup_bam,
+            ch_unsorted_bam,
             fasta_ch,
             fai_ch,
             fingerprinting_sites_ch,
             gencode_gtf_ch,
             rnaseqc_gtf_ch,
-            STAR_WF.out.flagstat
+            ch_flagstat
         )
         ch_multiqc_files = ch_multiqc_files.mix(QC_WF.out.multiqc_files.map{ _meta, files -> files })
         ch_versions = ch_versions.mix(QC_WF.out.versions)
     }
 
-    if (isSkipped("featurecounts")){
-        log.warn "Skipping featurecount as requested with --skip_tools. Downstream steps that depend on featurecount output will likely fail, so use with caution."
+    if (!run_star) {
+        // reported above
+    } else if (isSkipped("featurecounts")){
+        log.info "Skipping featureCounts (gene level) as requested with --skip_tools."
     }else{
         FEATURECOUNTS_PLAIN(
-            STAR_WF.out.ch_star_sorted_mkdup_bam,
+            ch_mkdup_bam,
             gencode_gtf_ch,
             gencode_gtf_ch,
             gencode_exclude_ch,
@@ -118,11 +146,13 @@ workflow DKFZ_RNASEQ {
            
     }
 
-    if (isSkipped("dexseq")){
-        log.warn "Skipping dexseq as requested with --skip_tools. Downstream steps that depend on featurecounts_dexseq output will likely fail, so use with caution."
+    if (!run_star) {
+        // reported above
+    } else if (isSkipped("dexseq")){
+        log.info "Skipping featureCounts (DEXSeq exonic parts) as requested with --skip_tools."
     }else{
         FEATURECOUNTS_DEXSEQ(
-            STAR_WF.out.ch_star_sorted_mkdup_bam,
+            ch_mkdup_bam,
             gencode_gtf_ch,
             gencode_dexseq_ch,
             gencode_exclude_ch,
@@ -134,8 +164,8 @@ workflow DKFZ_RNASEQ {
     }
 
 
-    if (isSkipped("arriba")){
-        log.info "Skipping Arriba as requested with --skip_tools."
+    if (isSkipped("arriba") || (!run_star && params.arriba_mode == 'integrated')){
+        log.info isSkipped("arriba") ? "Skipping Arriba as requested with --skip_tools." : "Skipping Arriba: --arriba_mode integrated needs the STAR alignment."
     }
     else
     {
@@ -147,7 +177,7 @@ workflow DKFZ_RNASEQ {
             STAR_ARRIBA_WF(
                 ch_samplesheet,
                 star_arriba_index_ch,
-                STAR_WF.out.index,
+                ch_main_star_index,
                 fasta_ch,
                 fasta_with_virus_ch,
                 PREPARE_GENOME.out.viral_fasta,
@@ -160,9 +190,10 @@ workflow DKFZ_RNASEQ {
             ch_arriba_fasta      = STAR_ARRIBA_WF.out.fasta_with_virus
         } else {
             // RNAseqWorkflow style: main duplicate-marked BAM + chimeric BAM
-            ch_arriba_alignments = STAR_WF.out.ch_star_sorted_mkdup_bam
-                .join(STAR_WF.out.ch_chimeric_mkdup_bam)
-                .map { meta, bam, bai, chimeric_bam, _chimeric_bai -> [ meta, bam, bai, chimeric_bam ] }
+            ch_arriba_alignments = ch_mkdup_bam
+                .map { meta, bam, bai -> [ meta.id, meta, bam, bai ] }
+                .join(STAR_WF.out.ch_chimeric_mkdup_bam.map { meta, bam, bai -> [ meta.id, bam, bai ] })
+                .map { _id, meta, bam, bai, chimeric_bam, _chimeric_bai -> [ meta, bam, bai, chimeric_bam ] }
             ch_arriba_fasta      = fasta_ch
         }
 
@@ -180,23 +211,26 @@ workflow DKFZ_RNASEQ {
         ch_versions = ch_versions.mix(ARRIBA_WF.out.versions)
     }
 
-    if (isSkipped("rsem")){
-        log.warn "Skipping RSEM as requested with --skip_tools. Downstream steps that depend on RSEM output will likely fail, so use with caution."
+    if (!run_star) {
+        // reported above
+    } else if (isSkipped("rsem")){
+        log.info "Skipping RSEM as requested with --skip_tools."
     }
     else
     {
         RSEM_WF(
-            STAR_WF.out.ch_star_transcripts,
+            ch_transcript_bam,
             fasta_ch,
             gtf_ch,
             rsem_ch
         )
         ch_multiqc_files = ch_multiqc_files.mix(RSEM_WF.out.multiqc_files.map{ _meta, files -> files })
+        ch_versions = ch_versions.mix(RSEM_WF.out.versions)
 
     }
 
     if (isSkipped("salmon")){
-        log.warn "Skipping SALMON as requested with --skip_tools. Downstream steps that depend on SALMON output will likely fail, so use with caution."
+        log.info "Skipping Salmon as requested with --skip_tools."
     }
     else
     {
@@ -208,14 +242,15 @@ workflow DKFZ_RNASEQ {
             gencode_gtf_ch
         )
         ch_multiqc_files = ch_multiqc_files.mix(SALMON_WF.out.multiqc_files.map{ _meta, files -> files })
+        ch_versions = ch_versions.mix(SALMON_WF.out.versions)
 
     }
  
 
 
     if (isSkipped("kallisto")) {
-        log.warn "Skipping KALLISTO alignment as requested with --skip_tools. Downstream steps that depend on KALLISTO output will likely fail, so use with caution."
-    } 
+        log.info "Skipping Kallisto as requested with --skip_tools."
+    }
     else 
     {
         KALLISTO_WF(

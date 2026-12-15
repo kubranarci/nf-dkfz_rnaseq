@@ -259,6 +259,23 @@ def isSkipped(String tool) {
 }
 
 //
+// STAR clips 3' adapters: custom sequences (--clip3pAdapterSeq_R1) or an --adapters preset other
+// than 'none' (same rule as the STAR_ALIGN arguments in conf/modules.config)
+//
+def adapterClippingOn() {
+    return params.clip3pAdapterSeq_R1 ? true : params.adapters != 'none'
+}
+
+//
+// RSEM is off by default (--run_rsem). It cannot run while STAR clips adapters: clipped bases
+// are soft clipped in STAR's transcriptome BAM (e.g. 149M1S) and RSEM rejects soft-clipped
+// ("gapped") alignments.
+//
+def rsemEnabled() {
+    return params.run_rsem && !isSkipped('rsem') && !adapterClippingOn()
+}
+
+//
 // Get attribute from genome config file e.g. fasta
 //
 //

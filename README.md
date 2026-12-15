@@ -28,7 +28,7 @@ It is designed for high-throughput, robust analysis. The pipeline leverages stan
 3. **Alignment**: STAR 2-pass with the parameters of the Roddy workflow, one read group per lane, TruSeq adapter clipping; duplicate marking (`sambamba`), flagstat, md5 for the main and the chimeric BAM.
 4. **Quality control**: RNA-SeQC 2, QC JSON (Roddy-compatible keys), fingerprinting, Qualimap, RustQC, FastQC, MultiQC.
 5. **Gene and exon counts**: featureCounts with all three strand settings and the DKFZ FPKM/TPM tables (gene level and DEXSeq exonic parts).
-6. **Transcript quantification**: Kallisto (unstranded/forward/reverse, rescaled TPM), Salmon, RSEM.
+6. **Transcript quantification**: Kallisto (unstranded/forward/reverse, rescaled TPM), Salmon, RSEM (optional, `--run_rsem` with `--adapters none`).
 7. **Fusion detection**: Arriba, `standalone` (nf-arriba: own alignment, viral genomes, virus expression) or `integrated` (Roddy: main + chimeric BAM); optional SOPHIA SV annotation; fusion plots and supporting alignments.
 
 ## Usage
@@ -59,7 +59,7 @@ nextflow run kubranarci/nf-rnaseqprofiling -r dev \
    --outdir <OUTDIR>
 ```
 
-`--genome` is only needed to download missing Arriba database files. Tools can be switched off with `--skip_tools` (e.g. `--skip_tools salmon,rsem,rustqc`), and Arriba can run on the main alignment with `--arriba_mode integrated`.
+`--genome` is only needed to download missing Arriba database files. Tools can be switched off with `--skip_tools` (e.g. `--skip_tools salmon,rustqc`), and Arriba can run on the main alignment with `--arriba_mode integrated`.
 
 > [!WARNING]
 > Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).

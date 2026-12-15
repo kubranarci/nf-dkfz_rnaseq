@@ -22,6 +22,8 @@ include { PREPARE_GENOME            } from '../subworkflows/local/prepare_genome
 include { BAM_TO_FASTQ              } from '../subworkflows/local/bam_to_fastq/main'
 include { isSkipped                 } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
 include { inspectBam                } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
+include { adapterClippingOn         } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
+include { rsemEnabled               } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -175,7 +177,7 @@ workflow RNASEQPROFILING {
             }
         }
         ch_bam_by_aligner.star.subscribe { meta, _bams ->
-            if (!isSkipped('rsem') && !meta.transcriptome_bam) {
+            if (rsemEnabled() && !meta.transcriptome_bam) {
                 log.warn "${meta.id}: RSEM skipped: give STAR's transcriptome BAM in the 'transcriptome_bam' column to run it."
             }
         }
@@ -280,8 +282,16 @@ workflow RNASEQPROFILING {
 
     if (!run_star) {
         // reported above
+    } else if (!params.run_rsem) {
+        log.info "RSEM is off by default: switch it on with --run_rsem (needs --adapters none)."
     } else if (isSkipped("rsem")){
         log.info "Skipping RSEM as requested with --skip_tools."
+    } else if (adapterClippingOn()) {
+        log.warn "RSEM is not run although --run_rsem is set: STAR clips 3' adapters " +
+                 "(${params.clip3pAdapterSeq_R1 ? '--clip3pAdapterSeq_R1/_R2' : '--adapters ' + params.adapters}). " +
+                 "Clipped bases are soft clipped in STAR's transcriptome BAM (e.g. CIGAR 149M1S), and RSEM " +
+                 "rejects soft-clipped alignments ('RSEM currently does not support gapped alignments'). " +
+                 "To run RSEM, switch adapter clipping off with --adapters none (and no --clip3pAdapterSeq_R1/_R2)."
     }
     else
     {

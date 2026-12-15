@@ -60,7 +60,7 @@ What happens with the files of the `bam` column is set with `--bam_input`:
 
 FASTQ is made from a STAR BAM (`samtools collate \| samtools fastq`) only if FastQC, Salmon, Kallisto or standalone Arriba is switched on, and only these tools get it. A STAR BAM cannot give everything a new STAR run gives:
 
-- RSEM needs STAR's transcriptome BAM: give it in the `transcriptome_bam` column, otherwise RSEM is skipped for the sample.
+- RSEM (only with `--run_rsem`, see [RSEM](#rsem)) needs STAR's transcriptome BAM: give it in the `transcriptome_bam` column, otherwise RSEM is skipped for the sample.
 - Qualimap needs STAR's unsorted BAM and is skipped for the sample.
 - Arriba in `integrated` mode needs STAR's chimeric BAM and is skipped for the sample (`standalone` mode re-aligns from the FASTQ).
 
@@ -112,6 +112,12 @@ STAR clips 3' adapters as in the original workflow. Choose the library kit with 
 ## Strandedness
 
 As in the original workflow, the library strandedness is not set or detected. featureCounts produces all three strand settings (`*_unstranded`, `*_stranded`, `*_reverse_stranded` columns; TruSeq stranded libraries: `*_reverse_stranded`), and Kallisto runs once per entry of `--run_kallisto`. RustQC, Qualimap and RSEM run non-strand-specific. The sense rates in the QC JSON (`end1PercentageSense`, `end2PercentageSense`) show how a library is stranded.
+
+## RSEM
+
+RSEM is off by default; switch it on with `--run_rsem`. It quantifies STAR's transcriptome BAM (`--quantMode TranscriptomeSAM`, only added when RSEM runs) and needs `--adapters none`:
+
+STAR's 3' adapter clipping (`--adapters truseq` by default, as in the original workflow) leaves the clipped bases soft clipped in the transcriptome BAM, e.g. CIGAR `149M1S` when the last base of a read matches the first adapter base. RSEM rejects soft-clipped alignments ("RSEM currently does not support gapped alignments"). With `--run_rsem` and adapter clipping on, RSEM is therefore not run and a warning explains why; the rest of the pipeline runs as usual.
 
 ## Fusion detection with Arriba
 

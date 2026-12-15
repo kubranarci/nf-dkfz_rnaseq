@@ -26,7 +26,7 @@ Results are written per sample to `<outdir>/<sample>/<status>/<replica>/`, with 
 │   └── dexseq/<id>.fpkm_tpm.featureCounts_dexseq.tsv    exonic part counts, FPKM, TPM
 ├── kallisto_un|_fr|_rf/<id>/       abundance.tsv, abundance.rescaled.tsv (per --run_kallisto entry)
 ├── salmon/                         Salmon quantification
-├── rsem/                           RSEM gene and isoform results
+├── rsem/                           RSEM gene and isoform results (--run_rsem)
 └── arriba/
     ├── <id>.fusions.tsv            fusion calls
     ├── <id>.fusions.discarded.tsv

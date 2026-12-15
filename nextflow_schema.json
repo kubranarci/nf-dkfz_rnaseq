@@ -112,6 +112,12 @@
                     "description": "Maximum proportion of mismatches for 3' adapter clipping of read 2.",
                     "fa_icon": "fas fa-percentage"
                 },
+                "run_rsem": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Run RSEM on STAR's transcriptome BAM. Off by default. Needs --adapters none: with adapter clipping, clipped bases are soft clipped in the transcriptome BAM and RSEM rejects such alignments, so RSEM is skipped with a warning.",
+                    "fa_icon": "fas fa-calculator"
+                },
                 "bam_input": {
                     "type": "string",
                     "enum": [

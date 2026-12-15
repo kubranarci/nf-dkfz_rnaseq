@@ -29,7 +29,7 @@ include { KALLISTO_INDEX                       } from '../../../modules/nf-core/
 include { RSEM_PREPAREREFERENCE                } from '../../../modules/nf-core/rsem/preparereference/main'
 include { FIND_CONCATENATE                     } from '../../../modules/nf-core/find/concatenate/main'
 include { ARRIBA_REFERENCES                    } from '../arriba_references/main'
-include { isSkipped; readLengthFromFastq       } from '../utils_nfcore_rnaseqprofiling_pipeline'
+include { isSkipped; readLengthFromFastq; rsemEnabled } from '../utils_nfcore_rnaseqprofiling_pipeline'
 
 workflow PREPARE_GENOME {
 
@@ -313,7 +313,7 @@ def referencesNeeded() {
         if (!isSkipped('featurecounts') || !isSkipped('dexseq')) { needed << 'gencode_exclude' }
         if (!isSkipped('dexseq'))                                 { needed << 'gencode_dexseq' }
         if (!isSkipped('qc') && !isSkipped('rnaseqc'))           { needed << 'rnaseqc_gtf' }
-        if (!isSkipped('rsem'))                                   { needed << 'rsem_index' }
+        if (rsemEnabled())                                        { needed << 'rsem_index' }
     }
     if (!isSkipped('kallisto')) { needed += [ 'gencode_exclude', 'kallisto_index' ] }
     if (!isSkipped('salmon'))   { needed += [ 'transcriptome', 'salmon_index' ] }

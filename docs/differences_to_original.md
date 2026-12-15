@@ -122,7 +122,7 @@ The original always clipped 3' adapters with STAR (`STAR_PARAMS_CLIP`: `--clip3p
 
 ### 3.3 Additional STAR output — Added
 
-- `--quantMode TranscriptomeSAM` for RSEM.
+- `--quantMode TranscriptomeSAM` for RSEM, only with `--run_rsem` and `--adapters none` (see 9).
 
 It does not change the genome alignment.
 
@@ -349,7 +349,7 @@ The exact versions of every run are in `pipeline_info/rnaseqprofiling_software_m
 | Addition | Default | Switch off |
 | -------- | ------- | ---------- |
 | Salmon (`-l A`) | on | `--skip_tools salmon` |
-| RSEM on the STAR transcriptome BAM | on | `--skip_tools rsem` |
+| RSEM on the STAR transcriptome BAM. Needs `--adapters none`: clipped bases are soft clipped in the transcriptome BAM, which RSEM rejects; with clipping on, RSEM is skipped with a warning | off (`--run_rsem`) | – |
 | RustQC | on | `--skip_tools rustqc` |
 | FastQC | on | `--skip_tools fastqc` |
 | MultiQC report | on | – |

@@ -9,8 +9,36 @@ Initial release of nf/dkfz_rnaseq, created with the [nf-core](https://nf-co.re/)
 
 ### `Added`
 
+- Reference preparation in one place (`PREPARE_GENOME`): FASTA index, exclude GTF, DEXSeq annotation, collapsed RNA-SeQC gene model, transcript FASTA and all indices (STAR, Salmon, Kallisto, RSEM, Arriba) are built from `--fasta`/`--gtf` when not given; `--references build|given`, `<outdir>/genome/references.yaml` for `-params-file`
+- `--sjdbOverhang` derived from the read length when the STAR index is built
+- `--arriba_mode integrated` (Arriba on the main + chimeric BAM, as the Roddy workflow) next to `standalone` (nf-arriba)
+- Samplesheet column `sophia_svs`: SOPHIA SVs passed to Arriba `-d`
+- Samplesheet column `bam`: re-alignment of BAM files (`BAM_TO_FASTQ`)
+- Chimeric BAM (`<id>_STAR.Chimeric.out_sorted_markdup.bam`) and md5 files are published, as in the Roddy workflow
+- `--kallisto_fragment_length`/`--kallisto_fragment_length_sd` to quantify single-end samples with Kallisto
+- `--adapters` presets with the adapter sets of the original workflow (`truseq` default); `--clip3pAdapterSeq_R1/_R2` for custom sequences
+- `--rnaseqc_gtf`
+- Tests: unit tests for the local modules (GTF_EXCLUDE, GTF_COLLAPSE, DEXSEQ_ANNOTATION, QC_JSON, KALLISTO_RESCALE, FKPM_CALCULATOR(_DEXSEQ), ARRIBA_SOPHIA_SVS) and the helper functions with fixtures in `tests/data/unit`; `tests/stub.nf.test` with six pipeline scenarios; assertion-based `tests/default.nf.test`; DKFZ cluster tests in `tests/cluster/` (`nf-test.cluster.config`, excluded from CI); profiles `test_cluster` and `test_cluster_arriba`
+- `docs/differences_to_original.md`: all differences to DKFZ-ODCF/RNAseqWorkflow and DKFZ-ODCF/nf-arriba; PR template checkbox to keep it current
+
 ### `Fixed`
+
+- featureCounts: all three strand runs used `-s 0`; s0/s1/s2 could be passed to the FPKM script in the wrong order; paired-end reads were counted as reads, not fragments (`--countReadPairs`)
+- DEXSeq counting ran against the plain GTF when no DEXSeq annotation was given
+- QC JSON contained no RNA-SeQC metrics with RNA-SeQC 2; invalid JSON when the last value was NaN
+- Kallisto: index built from the genome instead of transcripts; all modes wrote to the same directory; TPM rescaling did not exclude any gene
+- STAR: missing intron/mate gap options of the original, no adapter clipping by default, all lanes shared one read group, `--sjdbOverhang` at mapping time conflicted with pre-built indices
+- Arriba: cytobands were passed as `-d` (structural variants); downloaded database files replaced given ones; fusion alignments and virus expression were never published; plots used the viral-only BAM
+- FPKM/TPM and Kallisto rescaled TPM values changed in the last digits between runs (Perl hash order in sums)
+- `--skip_tools` matched substrings (`rnaseqc` switched off all QC); skipping STAR or RNA-SeQC crashed the pipeline
+- RustQC strandedness hard-coded to `forward` (now `unstranded`, as the original sets no strandedness)
+- Schema keys that never matched a parameter (`genecode_*`, trailing spaces)
 
 ### `Dependencies`
 
+- nf-core modules added: `samtools/faidx`, `samtools/collatefastq`, `gffread`, `md5sum`; unused `rseqc/inferexperiment` removed
+- All Arriba modules in `modules/local/arriba/`; `arriba/arriba`, `arriba/download`, `arriba/visualisation` taken over from nf-core/modules (no longer in `modules.json`), `arriba/arriba` with the `-d`/`-t` fix
+
 ### `Deprecated`
+
+- Parameters renamed to snake_case: `viralContigs` → `viral_contigs`, `ignoreViruses` → `ignore_viruses`, `blacklist` → `arriba_blacklist`, `knownfusions`/`knownFusions` → `arriba_known_fusions`, `proteinDomains` → `arriba_protein_domains`, `cytobands` → `arriba_cytobands`

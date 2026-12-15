@@ -22,4 +22,5 @@ Learn more about contributing: [CONTRIBUTING.md](https://github.com/nf/dkfz_rnas
 - [ ] Usage Documentation in `docs/usage.md` is updated.
 - [ ] Output Documentation in `docs/output.md` is updated.
 - [ ] `CHANGELOG.md` is updated.
+- [ ] If the change makes the pipeline behave differently from DKFZ-ODCF/RNAseqWorkflow or nf-arriba: `docs/differences_to_original.md` is updated.
 - [ ] `README.md` is updated (including new tool citations and authors/contributors).

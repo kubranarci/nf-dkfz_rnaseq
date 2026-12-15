@@ -14,7 +14,7 @@
 
 **nf/dkfz_rnaseq** is a bioinformatics pipeline that processes bulk RNA sequencing data (both single-end and paired-end) to perform comprehensive alignment, quality control, multi-algorithmic expression quantification, and fusion transcript detection. 
 
-It is designed for high-throughput, robust analysis. The pipeline leverages standard genomic and transcriptomic references to dynamically map reads using STAR, while providing highly parallelized multi-tool quantification using featureCounts, Kallisto, RSEM, and Salmon. It incorporates advanced dynamic strandedness detection, FPKM/DEXSeq calculation arrays, and structural fusion plotting. Data is accurately routed through a Nextflow architecture to output sorted alignments, extensive aggregated QC metrics, raw count matrices, rescaled transcript abundances, and annotated fusion calls.
+It is designed for high-throughput, robust analysis. The pipeline leverages standard genomic and transcriptomic references to dynamically map reads using STAR, while providing highly parallelized multi-tool quantification using featureCounts, Kallisto, RSEM, and Salmon. It incorporates FPKM/DEXSeq calculation arrays, and structural fusion plotting. Data is accurately routed through a Nextflow architecture to output sorted alignments, extensive aggregated QC metrics, raw count matrices, rescaled transcript abundances, and annotated fusion calls.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/metromap.svg">
@@ -23,54 +23,43 @@ It is designed for high-throughput, robust analysis. The pipeline leverages stan
 
 ### Pipeline Steps
 
-1. **Index Generation**: Dynamic building of reference indices (`STAR`, `Kallisto`, `RSEM`, `Salmon`).
-2. **Alignment**: 2-pass genomic read mapping, transcriptomic BAM generation, and chimeric alignment generation (`STAR`).
-3. **Post-Alignment Processing**: Duplicate marking, sorting, indexing, and flagstat calculation (`Sambamba`, `Samtools`).
-4. **Comprehensive Quality Control**:
-   - Sequencing and mapping metrics (`RNA-SeQC`, `QualiMap2`)
-   - Sample clustering and fingerprinting (`Custom Fingerprinting`)
-   - Consolidated JSON QC report generation (`Custom QC JSON`)
-5. **Gene & Exon Counting**: 
-   - Multi-strandedness scatter-gather read counting (`featureCounts`)
-   - Standard gene model and exonic part quantification
-   - Automated expression rescaling and metric generation (`FPKM Calculator`, `DEXSeq FPKM Calculator`)
-6. **Transcript Quantification**: 
-   - Fast transcript quantification (`Salmon`)
-   - Pseudoalignment and abundance quantification (`Kallisto`)
-   - Abundance scaling (`Kallisto Rescale`)
-   - Accurate transcript and gene-level expression calculation via transcriptomic alignments (`RSEM`)
-7. **Fusion Detection**: Fusion transcript discovery (`Arriba`) and automated structural visualization (`Draw Fusions`).
+1. **Reference preparation** (only what is not given): FASTA index, STAR index (`--sjdbOverhang` from the read length), chrX/Y/M + rRNA exclude list, DEXSeq exonic parts, collapsed gene model for RNA-SeQC 2, transcript FASTA, Salmon/Kallisto/RSEM indices, Arriba database files.
+2. **Input**: FASTQ (single- or paired-end, multiple lanes per sample) or BAM files to re-align.
+3. **Alignment**: STAR 2-pass with the parameters of the Roddy workflow, one read group per lane, TruSeq adapter clipping; duplicate marking (`sambamba`), flagstat, md5 for the main and the chimeric BAM.
+4. **Quality control**: RNA-SeQC 2, QC JSON (Roddy-compatible keys), fingerprinting, Qualimap, RustQC, FastQC, MultiQC.
+5. **Gene and exon counts**: featureCounts with all three strand settings and the DKFZ FPKM/TPM tables (gene level and DEXSeq exonic parts).
+6. **Transcript quantification**: Kallisto (unstranded/forward/reverse, rescaled TPM), Salmon, RSEM.
+7. **Fusion detection**: Arriba, `standalone` (nf-arriba: own alignment, viral genomes, virus expression) or `integrated` (Roddy: main + chimeric BAM); optional SOPHIA SV annotation; fusion plots and supporting alignments.
 
 ## Usage
 
 > [!NOTE]
 > If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/usage/installation) on how to set-up Nextflow. Make sure to [test your setup](https://nf-co.re/docs/usage/introduction#how-to-run-a-pipeline) with `-profile test` before running the workflow on actual data.
 
-First, prepare a samplesheet with your input data that strictly adheres to the pipeline's JSON schema. 
-
-`samplesheet.csv`:
+Prepare a samplesheet (one row per lane/run; rows with the same `sample`, `status` and `replica` are aligned together):
 
 ```csv
-sample,fastq_1,fastq_2,status,lane,replica,library,platform_unit
-patient_01,patient_01_tumor_R1.fastq.gz,patient_01_tumor_R2.fastq.gz,tumor,L001,1,libA,FC123_L1
-patient_01,patient_01_ctrl_R1.fastq.gz,patient_01_ctrl_R2.fastq.gz,control,L001,1,libB,FC123_L1
-patient_02,patient_02_tumor_R1.fastq.gz,,tumor,L002,1,libC,FC124_L2
+sample,lane,fastq_1,fastq_2,status,replica,library,platform_unit
+PID001,L001,tumor_L001_R1.fastq.gz,tumor_L001_R2.fastq.gz,tumor,1,lib_tumor,HXXXXDSXX
+PID001,L002,tumor_L002_R1.fastq.gz,tumor_L002_R2.fastq.gz,tumor,1,lib_tumor,HXXXXDSXX
+PID001,L001,control_L001_R1.fastq.gz,control_L001_R2.fastq.gz,control,1,lib_control,HYYYYDSXX
 ```
 
-Each row represents a fastq file (single-end) or a pair of fastq files (paired-end). For single-end data (as shown in the third row), leave the fastq_2 column empty. The pipeline uses the sample, status, and replica columns to automatically group multiple lanes belonging to the same read group before alignment.
+Optional columns: `bam` (re-align a BAM instead of FASTQ), `sophia_svs` (SOPHIA SVs for Arriba). See [usage](docs/usage.md) for all columns and options, and [differences to the original pipelines](docs/differences_to_original.md) for everything that behaves differently from the Roddy RNAseqWorkflow and nf-arriba.
 
-You can selectively disable downstream branches by passing tool names to the --skip_tools parameter (e.g., --skip_tools "star,rsem,salmon").
-
-Now, you can run the pipeline using the following minimal command:
+Run the pipeline on the cluster:
 
 ```bash
-nextflow run nf/dkfz_rnaseq \
-   -profile <docker/singularity/conda> \
+nextflow run kubranarci/nf-dkfz_rnaseq -r dev \
+   -profile singularity \
    --input samplesheet.csv \
-   --fasta <path_to_reference.fa> \
-   --gtf <path_to_annotation.gtf> \
+   --fasta <reference.fa> \
+   --gtf <gencode.gtf> \
+   --genome GRCh38 \
    --outdir <OUTDIR>
 ```
+
+`--genome` is only needed to download missing Arriba database files. Tools can be switched off with `--skip_tools` (e.g. `--skip_tools salmon,rsem,rustqc`), and Arriba can run on the main alignment with `--arriba_mode integrated`.
 
 > [!WARNING]
 > Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).
@@ -78,7 +67,7 @@ nextflow run nf/dkfz_rnaseq \
 ## Credits
 
 
-nf/dkfz_rnaseq was ported to Nextflow by kubranarci.
+nf-dkfz_rnaseq was ported to Nextflow by kubranarci.
 
 This pipeline is a modern Nextflow adaptation of the original HIPO2 RNAseq workflow developed at the German Cancer Research Center (DKFZ). We thank the original authors for their extensive assistance and foundational architecture:
 
@@ -87,6 +76,8 @@ This pipeline is a modern Nextflow adaptation of the original HIPO2 RNAseq workf
 - Michael Heinold
 
 - Jeongbin Park
+
+The Arriba branch follows [DKFZ-ODCF/nf-arriba](https://github.com/DKFZ-ODCF/nf-arriba) by Sebastian Uhrig (MIT license); `bin/convert_sophia_svs.awk` is taken from it. `bin/collapse_annotation.py` is the GTEx gene model collapse script by Francois Aguet ([broadinstitute/gtex-pipeline](https://github.com/broadinstitute/gtex-pipeline)), with the bx-python dependency replaced.
 
 ## Contributions and Support
 

@@ -1,61 +1,153 @@
-# nf/dkfz_rnaseq: Usage
+# nf-dkfz_rnaseq: Usage
 
-> _Documentation of pipeline parameters is generated automatically from the pipeline schema and can no longer be found in markdown files._
+> _Documentation of pipeline parameters is generated automatically from the pipeline schema (`nextflow run . --help`) and can no longer be found in markdown files._
 
 ## Introduction
 
-<!-- TODO nf-core: Add documentation about anything specific to running your pipeline. For general topics, please point to (and add to) the main nf-core website. -->
+nf-dkfz_rnaseq is a Nextflow port of the DKFZ/ODCF Roddy [RNAseqWorkflow](https://github.com/DKFZ-ODCF/RNAseqWorkflow) and of [nf-arriba](https://github.com/DKFZ-ODCF/nf-arriba). It reproduces their processing (STAR 2-pass alignment, duplicate marking, RNA-SeQC/flagstat QC JSON, featureCounts with the DKFZ FPKM/TPM tables, DEXSeq exon counts, Kallisto, Arriba fusion calling, fingerprinting) and adds Salmon, RSEM, Qualimap and RustQC and automatic reference preparation.
 
 ## Samplesheet input
 
-You will need to create a samplesheet with information about the samples you would like to analyse before running the pipeline. Use this parameter to specify its location. It has to be a comma-separated file with 3 columns, and a header row as shown in the examples below.
+You will need to create a samplesheet with information about the samples you would like to analyse before running the pipeline. Use this parameter to specify its location. It is a comma-separated file with a header row.
 
 ```bash
 --input '[path to samplesheet file]'
 ```
 
-### Multiple runs of the same sample
+### One row per run / lane
 
-The `sample` identifiers have to be the same when you have re-sequenced the same sample more than once e.g. to increase sequencing depth. The pipeline will concatenate the raw reads before performing any downstream analysis. Below is an example for the same sample sequenced across 3 lanes:
-
-```csv title="samplesheet.csv"
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
-CONTROL_REP1,AEG588A1_S1_L003_R1_001.fastq.gz,AEG588A1_S1_L003_R2_001.fastq.gz
-CONTROL_REP1,AEG588A1_S1_L004_R1_001.fastq.gz,AEG588A1_S1_L004_R2_001.fastq.gz
-```
-
-### Full samplesheet
-
-The pipeline will auto-detect whether a sample is single- or paired-end using the information provided in the samplesheet. The samplesheet can have as many columns as you desire, however, there is a strict requirement for the first 3 columns to match those defined in the table below.
-
-A final samplesheet file consisting of both single- and paired-end data may look something like the one below. This is for 6 samples, where `TREATMENT_REP3` has been sequenced twice.
+Rows with the same `sample`, `status` and `replica` are one sample: their reads are aligned together in one STAR run, with one read group per row. Example for a tumor/control pair, where the tumor was sequenced on two lanes:
 
 ```csv title="samplesheet.csv"
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
-CONTROL_REP2,AEG588A2_S2_L002_R1_001.fastq.gz,AEG588A2_S2_L002_R2_001.fastq.gz
-CONTROL_REP3,AEG588A3_S3_L002_R1_001.fastq.gz,AEG588A3_S3_L002_R2_001.fastq.gz
-TREATMENT_REP1,AEG588A4_S4_L003_R1_001.fastq.gz,
-TREATMENT_REP2,AEG588A5_S5_L003_R1_001.fastq.gz,
-TREATMENT_REP3,AEG588A6_S6_L003_R1_001.fastq.gz,
-TREATMENT_REP3,AEG588A6_S6_L004_R1_001.fastq.gz,
+sample,lane,fastq_1,fastq_2,status,replica,library,platform_unit
+PID001,L001,tumor_L001_R1.fastq.gz,tumor_L001_R2.fastq.gz,tumor,1,lib_tumor,HXXXXDSXX
+PID001,L002,tumor_L002_R1.fastq.gz,tumor_L002_R2.fastq.gz,tumor,1,lib_tumor,HXXXXDSXX
+PID001,L001,control_L001_R1.fastq.gz,control_L001_R2.fastq.gz,control,1,lib_control,HYYYYDSXX
 ```
 
-| Column    | Description                                                                                                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample`  | Custom sample name. This entry will be identical for multiple sequencing libraries/runs from the same sample. Spaces in sample names are automatically converted to underscores (`_`). |
-| `fastq_1` | Full path to FastQ file for Illumina short reads 1. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
-| `fastq_2` | Full path to FastQ file for Illumina short reads 2. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
+Single-end data: leave `fastq_2` empty. Runs of one sample must all be single-end or all paired-end.
 
-An [example samplesheet](../assets/samplesheet.csv) has been provided with the pipeline.
+### Columns
+
+| Column          | Required | Description |
+| --------------- | -------- | ----------- |
+| `sample`        | yes      | Patient / sample identifier (PID). No spaces. |
+| `status`        | yes      | Sample type, e.g. `tumor`, `control`, `metastasis`. Output goes to `<outdir>/<sample>/<status>/<replica>/`. |
+| `replica`       | yes      | Integer replicate number. |
+| `library`       | yes      | Library name, written to the read group `LB`. Rows of the same physical library must share it: duplicate marking works per library. |
+| `platform_unit` | yes      | Flowcell (+ lane) identifier, read group `PU`. |
+| `lane`          | no       | Lane; read group `ID` is `<platform_unit>.<lane>`. |
+| `fastq_1`       | yes¹     | Gzipped FASTQ, read 1 (`.fastq.gz` / `.fq.gz`). |
+| `fastq_2`       | no       | Gzipped FASTQ, read 2. Empty for single-end data. |
+| `bam`           | yes¹     | BAM file to re-align instead of FASTQ files. It is converted back to FASTQ (`samtools collate \| samtools fastq`); single-/paired-end is detected from the reads. |
+| `sophia_svs`    | no       | SOPHIA structural variants of the matching WGS sample. Arriba uses them to annotate fusions with genomic support. |
+
+¹ each row needs either `fastq_1` or `bam`, not both.
+
+Read groups are written like the original workflow: `ID:<platform_unit>.<lane> LB:<library> PL:<--seq_platform> SM:sample_<status>_<sample> PU:<platform_unit>` (plus `CN:<--seq_center>` if given).
+
+An [example samplesheet](../assets/samplesheet.csv) is provided with the pipeline.
+
+## Reference files
+
+Only `--fasta` and `--gtf` (or `--genome`) are required. Everything else the enabled tools need is built in one place (`PREPARE_GENOME`) when it is not given, and published to `<outdir>/genome` and `<outdir>/indexes`. Every run writes `<outdir>/genome/references.yaml` with the paths of all references it used.
+
+Recommended for production: build the references once per genome / annotation / tool version, then always run with them and `--references given`, so nothing is rebuilt:
+
+```bash
+# first run: missing references are built next to the results
+nextflow run kubranarci/nf-dkfz_rnaseq -r dev -profile singularity \
+    --input samplesheet.csv --fasta genome.fa --gtf gencode.gtf --genome GRCh38 --outdir refs_GRCh38_gencode39
+
+# later runs
+nextflow run kubranarci/nf-dkfz_rnaseq -r dev -profile singularity \
+    -params-file refs_GRCh38_gencode39/genome/references.yaml --references given \
+    --input samplesheet.csv --outdir results
+```
+
+| Parameter | Behaviour |
+| --------- | --------- |
+| `--references build` (default) | missing references are built; the log lists which ones |
+| `--references given` | nothing is built; the run stops with the list of missing reference parameters |
+
+What is derived from what:
+
+| Parameter | Derived from | Notes |
+| --------- | ------------ | ----- |
+| `--fai` | `--fasta` | `samtools faidx` |
+| `--star` | `--fasta`, `--gtf` | `--sjdbOverhang` defaults to the longest read length - 1 |
+| `--gencode_gtf` | `--gtf` | GENCODE annotation used for counting and QC |
+| `--gencode_exclude` | `--gencode_gtf` | chrX, chrY, chrM and rRNA genes, left out of the library size of the FPKM/TPM and Kallisto rescaled TPM values |
+| `--gencode_dexseq` | `--gencode_gtf` | flattened exonic parts (`dexseq_prepare_annotation2.py`) |
+| `--rnaseqc_gtf` | `--gencode_gtf` | collapsed gene model for RNA-SeQC 2 (GTEx `collapse_annotation.py`) |
+| `--transcriptome` | `--fasta`, `--gencode_gtf` | `gffread`, for Salmon and Kallisto |
+| `--kallisto_index`, `--salmon_index`, `--rsem_index` | see above | |
+| Arriba database files | Arriba release | needs `--genome` GRCh38/GRCh37/GRCm38/GRCm39 and internet access on the compute node; or give `--arriba_blacklist`, `--arriba_known_fusions`, `--arriba_protein_domains`, `--arriba_cytobands` |
+
+> [!NOTE]
+> A STAR index only works with the STAR version that built it. Pre-built indices from iGenomes or older DKFZ reference folders may need to be rebuilt (`--generate_star_index`).
+
+## Adapter clipping
+
+STAR clips 3' adapters as in the original workflow. Choose the library kit with `--adapters` (`truseq` default, `truseq_dname`, `truseq_srna`, `truseq_ribo`, `nextera`, `nextera_mp`, `none`), or give custom sequences with `--clip3pAdapterSeq_R1` / `--clip3pAdapterSeq_R2`, which take precedence. The sequences of each preset are listed in [differences to the original pipelines](differences_to_original.md#32-adapter-clipping--same).
+
+## Strandedness
+
+As in the original workflow, the library strandedness is not set or detected. featureCounts produces all three strand settings (`*_unstranded`, `*_stranded`, `*_reverse_stranded` columns; TruSeq stranded libraries: `*_reverse_stranded`), and Kallisto runs once per entry of `--run_kallisto`. RustQC, Qualimap and RSEM run non-strand-specific. The sense rates in the QC JSON (`end1PercentageSense`, `end2PercentageSense`) show how a library is stranded.
+
+## Fusion detection with Arriba
+
+`--arriba_mode` selects how Arriba is run:
+
+- `standalone` (default) — as [nf-arriba](https://github.com/DKFZ-ODCF/nf-arriba): a separate STAR alignment with the parameters recommended by Arriba (multimappers, chimeric alignments within the BAM), optionally against the genome plus RefSeq viral genomes. Outputs fusions, discarded fusions, fusion plots, fusion-supporting alignments and, with viral contigs, `virus_expression.tsv` and viral alignments. `--viral_contigs false` aligns without viral genomes and reuses the main STAR index.
+- `integrated` — as the Roddy RNAseqWorkflow: Arriba runs on the main alignment and its chimeric BAM (`-x <id>_STAR.Aligned.sortedByCoord.out_markdup.bam -c <id>_STAR.Chimeric.out_sorted_markdup.bam`). No second alignment, no viral detection.
+
+## Selecting tools
+
+`--skip_tools` takes a comma-separated list of: `fastqc`, `star`, `qc` (all alignment QC), `fingerprinting`, `rnaseqc`, `qualimap`, `rustqc`, `qcjson`, `featurecounts`, `dexseq`, `arriba`, `rsem`, `salmon`, `kallisto`. Without `star`, only FastQC, Salmon, Kallisto and standalone Arriba run.
+
+Kallisto runs once per entry of `--run_kallisto` (`unstranded`, `forward`, `reverse`; results in `kallisto_un`, `kallisto_fr`, `kallisto_rf`). Single-end samples need `--kallisto_fragment_length` and `--kallisto_fragment_length_sd`.
+
+## Coming from the Roddy RNAseqWorkflow
+
+All differences in behaviour and results are listed in [differences to the original pipelines](differences_to_original.md).
+
+
+| Roddy configuration value | nf-dkfz_rnaseq |
+| ------------------------- | -------------- |
+| `GENOME_FA` | `--fasta` |
+| `GENOME_STAR_INDEX` | `--star` |
+| `GENOME_KALLISTO_INDEX` | `--kallisto_index` |
+| `GENE_MODELS` | `--gencode_gtf` (and `--gtf`) |
+| `GENE_MODELS_NOGENE` | not needed (RNA-SeQC 2 uses `--rnaseqc_gtf`) |
+| `GENE_MODELS_EXCLUDE` | `--gencode_exclude` |
+| `GENE_MODELS_DEXSEQ` | `--gencode_dexseq` |
+| `ARRIBA_KNOWN_FUSIONS` / `ARRIBA_TAGS` | `--arriba_known_fusions` |
+| `ARRIBA_BLACKLIST` | `--arriba_blacklist` |
+| `ARRIBA_PROTEIN_DOMAINS` | `--arriba_protein_domains` |
+| `ARRIBA_CYTOBANDS` | `--arriba_cytobands` |
+| `fingerprintingSitesFile` | `--fingerprinting_sites` |
+| `ADAPTER_SEQ`, `STAR_PARAMS_CLIP` | `--adapters` (`truseq`, `truseq_dname`, `truseq_srna`, `truseq_ribo`, `nextera`, `nextera_mp`, `none`; default `truseq`), `--clip3pAdapterSeq_R1/_R2` for custom sequences |
+| `RUN_*` switches | `--skip_tools`, `--run_kallisto`, `--arriba_mode` |
+| `useSingleEndProcessing` | detected per sample from the samplesheet |
+
+## Tests
+
+| Suite | Data | Where | Command |
+| ----- | ---- | ----- | ------- |
+| Unit tests of local modules and functions (`modules/local/**/tests`, `subworkflows/local/**/tests`) | small fixtures in `tests/data/unit` | GitHub CI, laptop | `nf-test test modules/local subworkflows/local --profile +docker` |
+| Pipeline stub tests (`tests/stub.nf.test`): every scenario (both Arriba modes, SOPHIA SVs, BAM input, STAR skipped, single-end Kallisto, `--references given`) | nf-core test FASTQs, no tools run | GitHub CI, laptop | `nf-test test tests/stub.nf.test --profile +docker` |
+| Pipeline test (`tests/default.nf.test`), real tools | nf-core chr22 test data (`-profile test`) | GitHub CI, laptop | `nf-test test tests/default.nf.test --profile +docker` |
+| Cluster tests (`tests/cluster/`), real tools on ODCF GRCh38 references | `/omics` | DKFZ cluster only, never in CI | `nf-test test --config nf-test.cluster.config --profile +singularity` |
+
+`nf-test.config` ignores `tests/cluster/`, so GitHub CI never picks up the cluster tests. Snapshots of the unit tests contain only data outputs (no tool versions), so they do not change when a container is updated.
 
 ## Running the pipeline
 
 The typical command for running the pipeline is as follows:
 
 ```bash
-nextflow run nf/dkfz_rnaseq --input ./samplesheet.csv --outdir ./results --genome GRCh37 -profile docker
+nextflow run kubranarci/nf-dkfz_rnaseq -r dev --input ./samplesheet.csv --outdir ./results --fasta genome.fa --gtf gencode.gtf -profile singularity
 ```
 
 This will launch the pipeline with the `docker` configuration profile. See below for more information about profiles.

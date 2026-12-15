@@ -8,29 +8,20 @@
 // (the original skipped Kallisto for single-end data).
 //
 
-include { KALLISTO_INDEX   } from '../../../modules/nf-core/kallisto/index/main'
 include { KALLISTO_QUANT   } from '../../../modules/nf-core/kallisto/quant/main'
 include { KALLISTO_RESCALE } from '../../../modules/local/kallisto_rescale/main'
 
 workflow KALLISTO_WF {
     take:
     reads               // channel: [ val(meta), reads ]
-    transcript_fasta    // channel: [ val(meta), fasta ]  used to build the index if none is given
     gencode_exclude_ch  // channel: [ val(meta), gtf ]
     annotation_gtf      // channel: [ val(meta), gtf ]
-    kallisto_index      // channel: [ val(meta), index ] (empty: build)
+    kallisto_index      // channel: [ val(meta), index ]  given or built by PREPARE_GENOME
 
     main:
 
     versions = channel.empty()
     multiqc_files = channel.empty()
-
-    if (!params.kallisto_index) {
-        KALLISTO_INDEX (
-            transcript_fasta
-        )
-        kallisto_index = KALLISTO_INDEX.out.index.collect()
-    }
 
     def modes = params.run_kallisto ? params.run_kallisto.toString().tokenize(',')*.trim().unique() : []
     def has_fragment_length = params.kallisto_fragment_length && params.kallisto_fragment_length_sd

@@ -130,6 +130,16 @@
             "fa_icon": "fas fa-dna",
             "description": "Reference genome related files and options required for the workflow.",
             "properties": {
+                "references": {
+                    "type": "string",
+                    "enum": [
+                        "build",
+                        "given"
+                    ],
+                    "default": "build",
+                    "description": "build: references the enabled tools need and that are not given are built and published (see <outdir>/genome/references.yaml). given: nothing is built; the run stops with a list of the missing reference parameters.",
+                    "fa_icon": "fas fa-hammer"
+                },
                 "genome": {
                     "type": "string",
                     "description": "Name of iGenomes reference.",

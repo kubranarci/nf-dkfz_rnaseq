@@ -8,18 +8,12 @@
 //
 
 include { STAR_ALIGN                           } from '../../../modules/nf-core/star/align/main'
-include { STAR_GENOMEGENERATE                  } from '../../../modules/nf-core/star/genomegenerate/main'
-include { FIND_CONCATENATE                     } from '../../../modules/nf-core/find/concatenate/main'
 include { SAMTOOLS_VIEW                        } from '../../../modules/nf-core/samtools/view/main'
 
 workflow STAR_ARRIBA_WF {
     take:
     reads             // channel: [ val(meta), reads ]
-    star_arriba_index // channel: [ val(meta), index ] (empty: derive)
-    main_star_index   // channel: [ val(meta), index ] index of the main alignment (reused without viral contigs)
-    fasta             // channel: [ val(meta), fasta ]
-    fasta_with_virus  // channel: [ val(meta), fasta ] (empty: derive)
-    viral_fasta       // channel: [ val(meta), fasta ] RefSeq viral genomes
+    star_arriba_index // channel: [ val(meta), index ]  from PREPARE_GENOME (main index without viral contigs)
     gtf               // channel: [ val(meta), gtf ]
     use_viral         // boolean
 
@@ -27,33 +21,6 @@ workflow STAR_ARRIBA_WF {
 
     versions = channel.empty()
     multiqc_files = channel.empty()
-
-    //
-    // Reference: genome (+ viral genomes)
-    //
-    if (use_viral && !params.fasta_with_virus) {
-        FIND_CONCATENATE(
-            fasta.combine(viral_fasta).map { meta, genome_fa, _meta2, viral_fa -> [ meta, [ genome_fa, viral_fa ] ] }
-        )
-        fasta_with_virus = FIND_CONCATENATE.out.file_out.collect()
-    } else if (!use_viral) {
-        fasta_with_virus = fasta
-    }
-
-    //
-    // STAR index
-    //
-    if (!params.star_arriba_index) {
-        if (use_viral) {
-            STAR_GENOMEGENERATE(
-                fasta_with_virus,
-                gtf
-            )
-            star_arriba_index = STAR_GENOMEGENERATE.out.index.collect()
-        } else {
-            star_arriba_index = main_star_index
-        }
-    }
 
     STAR_ALIGN (
         reads,
@@ -88,5 +55,4 @@ workflow STAR_ARRIBA_WF {
     versions
     multiqc_files
     bam              = ch_bam            // channel: [ val(meta), bam ] unsorted
-    fasta_with_virus = fasta_with_virus  // channel: [ val(meta), fasta ] reference of the BAM
 }

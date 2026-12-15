@@ -47,7 +47,7 @@ workflow DKFZ_RNASEQ {
     //
     // SUBWORKFLOW: resolve or derive all reference files
     //
-    PREPARE_GENOME()
+    PREPARE_GENOME(ch_samplesheet)
     fasta_ch           = PREPARE_GENOME.out.fasta
     fai_ch             = PREPARE_GENOME.out.fai
     gtf_ch             = PREPARE_GENOME.out.gtf
@@ -57,15 +57,13 @@ workflow DKFZ_RNASEQ {
     rnaseqc_gtf_ch     = PREPARE_GENOME.out.rnaseqc_gtf
     transcriptome_ch   = PREPARE_GENOME.out.transcript_fasta
 
-    star_ch                 = params.star  ? channel.fromPath(params.star, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    kallisto_ch             = params.kallisto_index  ? channel.fromPath(params.kallisto_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    rsem_ch                 = params.rsem_index  ? channel.fromPath(params.rsem_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    salmon_ch               = params.salmon_index  ? channel.fromPath(params.salmon_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
+    star_ch                 = PREPARE_GENOME.out.star_index
+    kallisto_ch             = PREPARE_GENOME.out.kallisto_index
+    rsem_ch                 = PREPARE_GENOME.out.rsem_index
+    salmon_ch               = PREPARE_GENOME.out.salmon_index
     fingerprinting_sites_ch = params.fingerprinting_sites ? channel.fromPath(params.fingerprinting_sites, checkIfExists: true).collect() : channel.empty()
 
-    // arriba reference channels (database files are resolved in PREPARE_GENOME)
-    star_arriba_index_ch    = params.star_arriba_index ? channel.fromPath(params.star_arriba_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    fasta_with_virus_ch     = params.fasta_with_virus  ? channel.fromPath(params.fasta_with_virus, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
+    // Arriba references (database files, genome + viral genomes, STAR index) from PREPARE_GENOME
     arriba_gtf_ch           = params.arriba_gtf        ? channel.fromPath(params.arriba_gtf, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : gencode_gtf_ch
 
     ch_versions = channel.empty()
@@ -89,7 +87,6 @@ workflow DKFZ_RNASEQ {
     ch_unsorted_bam   = channel.empty()
     ch_transcript_bam = channel.empty()
     ch_flagstat       = channel.empty()
-    ch_main_star_index = star_ch
 
     if (!run_star) {
         log.warn "Skipping STAR alignment as requested with --skip_tools: alignment QC, featureCounts, DEXSeq, RSEM and Arriba (integrated mode) are not run."
@@ -107,7 +104,6 @@ workflow DKFZ_RNASEQ {
         ch_unsorted_bam    = STAR_WF.out.ch_star_unsorted_bam
         ch_transcript_bam  = STAR_WF.out.ch_star_transcripts
         ch_flagstat        = STAR_WF.out.flagstat
-        ch_main_star_index = STAR_WF.out.index
     }
 
     if (!run_star) {
@@ -176,18 +172,14 @@ workflow DKFZ_RNASEQ {
         if (arriba_standalone) {
             STAR_ARRIBA_WF(
                 ch_samplesheet,
-                star_arriba_index_ch,
-                ch_main_star_index,
-                fasta_ch,
-                fasta_with_virus_ch,
-                PREPARE_GENOME.out.viral_fasta,
+                PREPARE_GENOME.out.star_arriba_index,
                 arriba_gtf_ch,
                 use_viral
             )
             ch_versions      = ch_versions.mix(STAR_ARRIBA_WF.out.versions)
             ch_multiqc_files = ch_multiqc_files.mix(STAR_ARRIBA_WF.out.multiqc_files.map{ _meta, files -> files })
             ch_arriba_alignments = STAR_ARRIBA_WF.out.bam
-            ch_arriba_fasta      = STAR_ARRIBA_WF.out.fasta_with_virus
+            ch_arriba_fasta      = PREPARE_GENOME.out.fasta_with_virus
         } else {
             // RNAseqWorkflow style: main duplicate-marked BAM + chimeric BAM
             ch_arriba_alignments = ch_mkdup_bam
@@ -255,7 +247,6 @@ workflow DKFZ_RNASEQ {
     {
         KALLISTO_WF(
             ch_samplesheet,
-            transcriptome_ch,
             gencode_exclude_ch,
             gencode_gtf_ch,
             kallisto_ch

@@ -214,18 +214,11 @@ workflow DKFZ_RNASEQ {
     } 
     else 
     {
-        // Branch the trimmed fastq channel to isolate paired-end samples
-        // running kallisto with single end reads is still possible if fragment_length and fragment_length_sd given!!
-        ch_reads_for_kallisto = ch_samplesheet.branch { meta, _reads ->
-            single_end: meta.single_end
-            paired_end: !meta.single_end
-        }
-        
         KALLISTO_WF(
-            ch_reads_for_kallisto.paired_end,
-            kallisto_ch,
-            fasta_ch,
+            ch_samplesheet,
+            transcriptome_ch,
             gencode_exclude_ch,
+            gencode_gtf_ch,
             kallisto_ch
         )
         ch_versions = ch_versions.mix(KALLISTO_WF.out.versions)

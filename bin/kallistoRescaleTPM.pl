@@ -15,7 +15,7 @@
 use strict;
 use List::Util 'sum';
 
-my $usage = "\n\tUSAGE: $0 [kallisto abundance.tsv file] [ignore GTF file]\n\n";
+my $usage = "\n\tUSAGE: $0 [kallisto abundance.tsv file] [ignore GTF file] [optional: annotation GTF for transcript -> gene mapping]\n\n";
 
 #######################################################################################################################
 
@@ -25,6 +25,7 @@ warn "STARTING PROCESS : 1 : parsing inputs\n";
 
 my $kallisto_file = shift or die "-------- PROCESS : 1 : parsing inputs : ERROR : missing Kallisto abundance.tsv file!\n$usage";
 my $ignore_gtf_file = shift or die "-------- PROCESS : 1 : parsing inputs : ERROR : missing ignore GTF file!\n$usage";
+my $annotation_gtf_file = shift;
 
 warn "PROCESS COMPLETE : 1 : parsing inputs\n";
 
@@ -65,6 +66,42 @@ if (length $ignore_gtf_file > 0) {
 
 #######################################################################################################################
 
+## 4b : TRANSCRIPT -> GENE MAP
+## Kallisto reports transcripts, the ignore list contains genes. With an annotation GTF (or GENCODE style
+## "ENST|ENSG|..." target ids) transcripts of ignored genes are left out of the library size too.
+
+my %tx2gene = ();
+if (defined $annotation_gtf_file && length $annotation_gtf_file > 0) {
+  warn "STARTING PROCESS : 4b : parse annotation GTF for transcript -> gene mapping\n";
+  my $annotation_fh;
+  if ($annotation_gtf_file =~ /\.gz$/) {
+    open ($annotation_fh, "-|", "gzip", "-dc", $annotation_gtf_file) or die "ERROR : cannot open annotation GTF \"$annotation_gtf_file\"\n";
+  } else {
+    open ($annotation_fh, "<$annotation_gtf_file") or die "ERROR : cannot open annotation GTF \"$annotation_gtf_file\"\n";
+  }
+  while (my $line = <$annotation_fh>){
+    next if $line =~ /^#/;
+    my @f = split ("\t", $line);
+    next unless defined $f[2] && ($f[2] eq "transcript" || $f[2] eq "exon");
+    my ($tx)   = $f[8] =~ /transcript_id "([^"]+)"/;
+    my ($gene) = $f[8] =~ /gene_id "([^"]+)"/;
+    $tx2gene{$tx} = $gene if (defined $tx && defined $gene);
+  }
+  close ($annotation_fh);
+  warn "-------- PROCESS : 4b : transcripts mapped to genes : ".(scalar keys %tx2gene)."\n";
+}
+
+sub is_ignored {
+  my ($id) = @_;
+  return 1 if exists $ignore{$id};
+  my @parts = split /\|/, $id;                       # GENCODE transcript FASTA headers
+  return 1 if (scalar(@parts) > 1 && exists $ignore{$parts[1]});
+  return 1 if (exists $tx2gene{$parts[0]} && exists $ignore{$tx2gene{$parts[0]}});
+  return 0;
+}
+
+#######################################################################################################################
+
 ## 5 : READ FILES INTO HASH
 
 warn "STARTING PROCESS : 5 : reading files\n";
@@ -81,12 +118,11 @@ foreach my $fc_fh ($kallisto_fh){
 
   warn "-------- PROCESS : 5 : reading files : $kallisto_file\n";
 
-  my $line = <$fc_fh>;
-  $line = <$fc_fh>;
+  my $line = <$fc_fh>;      # header only (the original also skipped the first transcript here)
   while ($line = <$fc_fh>){
     chomp ($line);
     my ($id,$length,$eff_length,$est_counts,$tpm)=split /\t/, $line;   
-    $tpm_counts{$id}=$tpm unless exists($ignore{$id});
+    $tpm_counts{$id}=$tpm unless is_ignored($id);
     $tpm_counts_all{$id}=$tpm;
     $counter++;
   }

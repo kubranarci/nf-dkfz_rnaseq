@@ -1,19 +1,24 @@
 //
 // RUN_KALLISTO
 //
+// Kallisto quantification as in DKFZ-ODCF/RNAseqWorkflow: one run per requested library type
+// (--run_kallisto unstranded,forward,reverse -> kallisto_un / kallisto_fr / kallisto_rf) with
+// 100 bootstraps, followed by TPM rescaling without chrX/Y/M and rRNA genes.
+// Single-end samples are quantified only when --kallisto_fragment_length/_sd are given
+// (the original skipped Kallisto for single-end data).
+//
 
 include { KALLISTO_INDEX   } from '../../../modules/nf-core/kallisto/index/main'
 include { KALLISTO_QUANT   } from '../../../modules/nf-core/kallisto/quant/main'
 include { KALLISTO_RESCALE } from '../../../modules/local/kallisto_rescale/main'
 
-
 workflow KALLISTO_WF {
     take:
-    samplesheet         // channel: [val(meta), reads]
-    index               // channel: [val(meta), star_index] 
-    fasta               // channel: [val(meta), fasta]
-    gencode_exclude_ch  // channel: [val(meta), gtf]
-    kallisto_index      // channel: [val(meta), index]
+    reads               // channel: [ val(meta), reads ]
+    transcript_fasta    // channel: [ val(meta), fasta ]  used to build the index if none is given
+    gencode_exclude_ch  // channel: [ val(meta), gtf ]
+    annotation_gtf      // channel: [ val(meta), gtf ]
+    kallisto_index      // channel: [ val(meta), index ] (empty: build)
 
     main:
 
@@ -22,41 +27,53 @@ workflow KALLISTO_WF {
 
     if (!params.kallisto_index) {
         KALLISTO_INDEX (
-            fasta
+            transcript_fasta
         )
-
-        kallisto_index = KALLISTO_INDEX.out.index
+        kallisto_index = KALLISTO_INDEX.out.index.collect()
     }
-    
-    ch_kallisto_modes = channel.fromList( 
-        params.run_kallisto ? params.run_kallisto.tokenize(',') : [] 
-    )
 
-    ch_kallisto_scatter = samplesheet
-            .combine(ch_kallisto_modes)
-            .map { meta, reads, mode ->
-                def clean_mode = mode.trim()
-                def new_meta = meta + [
-                    id: "${meta.id}_${clean_mode}", 
-                    strandedness: clean_mode
-                ]
-                return [ new_meta, reads ]
+    def modes = params.run_kallisto ? params.run_kallisto.toString().tokenize(',')*.trim().unique() : []
+    def has_fragment_length = params.kallisto_fragment_length && params.kallisto_fragment_length_sd
+
+    ch_reads = reads.branch { meta, _reads ->
+        single_end: meta.single_end
+        paired_end: true
+    }
+    ch_reads.single_end
+        .filter { _meta, _reads -> !has_fragment_length }
+        .subscribe { meta, _reads ->
+            log.warn "Kallisto skipped for single-end sample ${meta.id}: set --kallisto_fragment_length and --kallisto_fragment_length_sd to quantify it."
+        }
+
+    ch_kallisto_scatter = ch_reads.paired_end
+        .mix(ch_reads.single_end.filter { _meta, _reads -> has_fragment_length })
+        .flatMap { meta, fastqs ->
+            modes.collect { mode ->
+                [ meta + [ id: "${meta.id}_${mode}", sample_id: meta.id, strandedness: mode, kallisto_mode: mode ], fastqs ]
             }
+        }
 
     KALLISTO_QUANT(
         ch_kallisto_scatter,
         kallisto_index,
-        [],[],"",""
+        [],
+        [],
+        params.kallisto_fragment_length ?: '',
+        params.kallisto_fragment_length_sd ?: ''
     )
-    multiqc_files = multiqc_files.mix(KALLISTO_QUANT.out.log.map{_meta, file -> file})
+    versions      = versions.mix(KALLISTO_QUANT.out.versions)
+    multiqc_files = multiqc_files.mix(KALLISTO_QUANT.out.log)
 
     KALLISTO_RESCALE(
-       KALLISTO_QUANT.out.results,
-       gencode_exclude_ch
+        KALLISTO_QUANT.out.results,
+        gencode_exclude_ch,
+        annotation_gtf
     )
+    versions = versions.mix(KALLISTO_RESCALE.out.versions)
 
     emit:
     versions
     multiqc_files
-
+    results  = KALLISTO_QUANT.out.results     // channel: [ val(meta), dir ]
+    rescaled = KALLISTO_RESCALE.out.rescaled  // channel: [ val(meta), tsv ]
 }

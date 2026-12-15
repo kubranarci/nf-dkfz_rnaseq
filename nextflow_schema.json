@@ -110,6 +110,18 @@
                     "fa_icon": "fas fa-dna",
                     "default": false,
                     "help_text": "If set to true, the pipeline will generate a STAR index using the provided FASTA and GTF files. Make sure to provide valid paths to these files using the `--fasta` and `--gtf` parameters."
+                },
+                "kallisto_fragment_length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Kallisto: estimated mean fragment length for single-end samples. Single-end samples are only quantified with Kallisto when this and --kallisto_fragment_length_sd are set.",
+                    "fa_icon": "fas fa-ruler"
+                },
+                "kallisto_fragment_length_sd": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Kallisto: standard deviation of the fragment length for single-end samples.",
+                    "fa_icon": "fas fa-ruler"
                 }
             }
         },

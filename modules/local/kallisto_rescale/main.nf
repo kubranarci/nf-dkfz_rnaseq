@@ -10,6 +10,7 @@ process KALLISTO_RESCALE {
     input:
     tuple val(meta), path(abundance)
     tuple val(meta2), path(gtf_exclude)
+    tuple val(meta3), path(annotation_gtf)   // transcript -> gene mapping for the exclude list
 
     output:
     tuple val(meta), path("*.tsv")         , emit: rescaled
@@ -20,6 +21,7 @@ process KALLISTO_RESCALE {
     kallistoRescaleTPM.pl \\
         $abundance/abundance.tsv \\
         $gtf_exclude \\
+        $annotation_gtf \\
         > abundance.rescaled.tsv
 
     cat <<-END_VERSIONS > versions.yml

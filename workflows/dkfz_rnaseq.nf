@@ -19,6 +19,7 @@ include { SALMON_WF              } from '../subworkflows/local/salmon_wf/main'
 include { FEATURECOUNTS_WF as FEATURECOUNTS_PLAIN   } from '../subworkflows/local/featurecounts_wf/main'
 include { FEATURECOUNTS_WF as  FEATURECOUNTS_DEXSEQ } from '../subworkflows/local/featurecounts_wf/main'
 include { PREPARE_GENOME         } from '../subworkflows/local/prepare_genome/main'
+include { isSkipped              } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -64,7 +65,7 @@ workflow DKFZ_RNASEQ {
     ch_versions = channel.empty()
     ch_multiqc_files = channel.empty()
 
-    if (params.skip_tools.contains("fastqc")) {
+    if (isSkipped("fastqc")) {
         log.warn "Skipping FASTQC as requested with --skip_tools. Use with caution."
     } else {
         FASTQC (
@@ -76,7 +77,7 @@ workflow DKFZ_RNASEQ {
     // add feature: skip_alignmnet
     // TODO: start from bam files skipping star
     // 
-    if (params.skip_tools.contains("star")) {
+    if (isSkipped("star")) {
         log.warn "Skipping STAR alignment as requested with --skip_tools. Downstream steps that depend on STAR output will likely fail, so use with caution."
     } else {
         STAR_WF (
@@ -89,8 +90,8 @@ workflow DKFZ_RNASEQ {
         ch_versions = ch_versions.mix(STAR_WF.out.versions)
     }
 
-    if (params.skip_tools.contains("qc")) {
-        log.warn "Skipping STAR alignment as requested with --skip_tools. Downstream steps that depend on STAR output will likely fail, so use with caution."
+    if (isSkipped("qc")) {
+        log.warn "Skipping all alignment QC (fingerprinting, RNA-SeQC, Qualimap, RustQC, QC JSON) as requested with --skip_tools."
     } else {
         QC_WF(
             STAR_WF.out.ch_star_sorted_mkdup_bam,
@@ -106,7 +107,7 @@ workflow DKFZ_RNASEQ {
         ch_versions = ch_versions.mix(QC_WF.out.versions)
     }
 
-    if (params.skip_tools.contains("featurecounts")){
+    if (isSkipped("featurecounts")){
         log.warn "Skipping featurecount as requested with --skip_tools. Downstream steps that depend on featurecount output will likely fail, so use with caution."
     }else{
         FEATURECOUNTS_PLAIN(
@@ -121,7 +122,7 @@ workflow DKFZ_RNASEQ {
            
     }
 
-    if (params.skip_tools.contains("dexseq")){
+    if (isSkipped("dexseq")){
         log.warn "Skipping dexseq as requested with --skip_tools. Downstream steps that depend on featurecounts_dexseq output will likely fail, so use with caution."
     }else{
         FEATURECOUNTS_DEXSEQ(
@@ -137,7 +138,7 @@ workflow DKFZ_RNASEQ {
     }
 
 
-    if (params.skip_tools.contains("arriba")){
+    if (isSkipped("arriba")){
         log.warn "Skipping Arriba as requested with --skip_tools. Downstream steps that depend on Arriba output will likely fail, so use with caution."
     }
     else
@@ -175,7 +176,7 @@ workflow DKFZ_RNASEQ {
 
     }
 
-    if (params.skip_tools.contains("rsem")){
+    if (isSkipped("rsem")){
         log.warn "Skipping RSEM as requested with --skip_tools. Downstream steps that depend on RSEM output will likely fail, so use with caution."
     }
     else
@@ -190,7 +191,7 @@ workflow DKFZ_RNASEQ {
 
     }
 
-    if (params.skip_tools.contains("salmon")){
+    if (isSkipped("salmon")){
         log.warn "Skipping SALMON as requested with --skip_tools. Downstream steps that depend on SALMON output will likely fail, so use with caution."
     }
     else
@@ -208,7 +209,7 @@ workflow DKFZ_RNASEQ {
  
 
 
-    if (params.skip_tools.contains("kallisto")) {
+    if (isSkipped("kallisto")) {
         log.warn "Skipping KALLISTO alignment as requested with --skip_tools. Downstream steps that depend on KALLISTO output will likely fail, so use with caution."
     } 
     else 

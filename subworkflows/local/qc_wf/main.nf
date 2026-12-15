@@ -6,7 +6,8 @@ include { FINGERPRINTING    } from '../../../modules/local/fingerprinting/main'
 include { RNASEQC           } from '../../../modules/local/rnaseqc/main'
 include { QUALIMAP_RNASEQ   } from '../../../modules/nf-core/qualimap/rnaseq/main'
 include { QC_JSON           } from '../../../modules/local/qc_json/main'
- include { RUSTQC           } from '../../../modules/nf-core/rustqc/main'                                                                                                  
+include { RUSTQC            } from '../../../modules/nf-core/rustqc/main'
+include { isSkipped         } from '../utils_nfcore_dkfz_rnaseq_pipeline'
 workflow QC_WF {
     take:
     ch_star_sorted_mkdup_bam     // channel: [val(meta), bam, bai ]
@@ -23,9 +24,11 @@ workflow QC_WF {
     versions = channel.empty()
     multiqc_files = channel.empty()
 
-    if (params.skip_tools.contains("fingerprinting")) {
-        log.warn "Skipping fingerprinting as requested with --skip_tools. Downstream steps that depend on fingerprinting output will likely fail, so use with caution."
-    }else {
+    if (isSkipped("fingerprinting")) {
+        log.info "Skipping fingerprinting as requested with --skip_tools."
+    } else if (!params.fingerprinting_sites) {
+        log.warn "No --fingerprinting_sites given: skipping fingerprinting (sample swap detection)."
+    } else {
         FINGERPRINTING(
             ch_star_sorted_mkdup_bam,
             fingerprinting
@@ -33,8 +36,9 @@ workflow QC_WF {
         versions = versions.mix(FINGERPRINTING.out.versions)
     }
 
-    if (params.skip_tools.contains("rnaseqc")){
-        log.warn "Skipping RNASeQC as requested with --skip_tools. Downstream steps that depend on RNASeQC output will likely fail, so use with caution."
+    ch_rnaseqc_metrics = channel.empty()
+    if (isSkipped("rnaseqc")){
+        log.info "Skipping RNA-SeQC as requested with --skip_tools."
     }else{
         RNASEQC(
             ch_star_sorted_mkdup_bam,
@@ -43,10 +47,11 @@ workflow QC_WF {
             fai
         )
         multiqc_files = multiqc_files.mix(RNASEQC.out.metrics)
+        ch_rnaseqc_metrics = RNASEQC.out.metrics
     }
 
-    if (params.skip_tools.contains("qualimap")){
-        log.warn "Skipping QUALIMAP as requested with --skip_tools. Downstream steps that depend on QUALIMAP output will likely fail, so use with caution."
+    if (isSkipped("qualimap")){
+        log.info "Skipping Qualimap as requested with --skip_tools."
     }else{
         QUALIMAP_RNASEQ(
             ch_star_unsorted_bam,
@@ -56,19 +61,21 @@ workflow QC_WF {
         multiqc_files = multiqc_files.mix(QUALIMAP_RNASEQ.out.results)
     }
 
-    if (params.skip_tools.contains("qcjson")){
-        log.warn "Skipping QCJSON as requested with --skip_tools. Downstream steps that depend on QCJSON output will likely fail, so use with caution."
+    if (isSkipped("qcjson")){
+        log.info "Skipping the QC JSON report as requested with --skip_tools."
+    }else if (isSkipped("rnaseqc")){
+        log.warn "The QC JSON report needs RNA-SeQC metrics: skipping it because rnaseqc is skipped."
     }else{
         QC_JSON(
-            RNASEQC.out.metrics.join(flagstat)
+            ch_rnaseqc_metrics.join(flagstat)
         )
         versions = versions.mix(QC_JSON.out.versions)  
         multiqc_files = multiqc_files.mix(QC_JSON.out.json)
 
     }
 
-    if (params.skip_tools.contains("rustqc")){
-        log.warn "Skipping RUSTQC as requested with --skip_tools. Downstream steps that depend on RUSTQC output will likely fail, so use with caution."
+    if (isSkipped("rustqc")){
+        log.info "Skipping RustQC as requested with --skip_tools."
     }else{
         RUSTQC(
             ch_star_sorted_mkdup_bam,

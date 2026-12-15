@@ -78,27 +78,81 @@ my %flagstat_translate = (
   "with mate mapped to a different chr (mapQ>=5)" => "withMateMappedToDifferentChrMaq"
 );
 
+## RNA-SeQC 2 writes a vertical "name<TAB>value" metrics.tsv with partly renamed metrics.
+## Translate them to the RNA-SeQC 1 names above so the JSON keys stay the same.
+my %rnaseqc2_to_1 = (
+  "Duplicate Rate of Mapped" => "Duplication Rate of Mapped",
+  "Base Mismatch" => "Base Mismatch Rate",
+  "Alternative Alignments" => "Alternative Aligments",
+  "Failed Vendor QC" => "Failed Vendor QC Check",
+  "Mapped Reads" => "Mapped",
+  "Mapped Unique Reads" => "Mapped Unique",
+  "Total Mapped Pairs" => "Mapped Pairs",
+  "Estimated Library Complexity" => "Estimated Library Size",
+  "Average Fragment Length" => "Fragment Length Mean",
+  "Fragment Length Std" => "Fragment Length StdDev",
+  "rRNA Reads" => "rRNA",
+  "rRNA Rate" => "rRNA rate",
+  "Unique Mapping, Vendor QC Passed Reads" => "Total Purity Filtered Reads Sequenced",
+);
+# RNA-SeQC 2 reports sense *rates* (0-1); RNA-SeQC 1 reported percentages
+my %rnaseqc2_percent = (
+  "End 1 Sense Rate" => "End 1 % Sense",
+  "End 2 Sense Rate" => "End 2 % Sense",
+);
+
 ## parse RNAseQC file
 
 my %json;
 
 open (my $rnaseqc_fh, "<$rnaseqc_file") or die "ERROR: cannot open file \"$rnaseqc_file\"\n$usage";
-
-my @rna_header= split "\t" , <$rnaseqc_fh>;
-my @rna_value = split "\t" , <$rnaseqc_fh>;
-
-die "ERROR: RNAseQC header not same length as values (".(scalar(@rna_header))." vs ".(scalar(@rna_value)).")\n" if ((scalar(@rna_header)) ne (scalar(@rna_value)));
-
+my @rnaseqc_lines = <$rnaseqc_fh>;
 close($rnaseqc_fh);
+chomp(@rnaseqc_lines);
 
-for (my $i=0; $i < (scalar(@rna_header)); $i++){
-  chomp(@rna_header[$i]);
-  chomp(@rna_value[$i]);
-  next if $rna_header[$i] eq "Sample";
-  next if $rna_header[$i] eq "Note";
-  $json{$flagstat_translate{@rna_header[$i]}}=@rna_value[$i] if defined ($flagstat_translate{@rna_header[$i]});
-  warn "WARNING: unrecognised RNAseQC param: \"@rna_header[$i]\"... skipping\n" unless defined ($flagstat_translate{@rna_header[$i]});
+my %rnaseqc;   # RNA-SeQC 1 metric name => value
+if (scalar(@rnaseqc_lines) > 2 && $rnaseqc_lines[0] =~ /^Sample\t[^\t]*$/){
+  # RNA-SeQC 2: one "name<TAB>value" per line
+  my %v2;
+  foreach my $line (@rnaseqc_lines){
+    my ($name, $value) = split /\t/, $line, 2;
+    next unless defined $value;
+    $v2{$name} = $value;
+  }
+  foreach my $name (keys %v2){
+    if (defined $rnaseqc2_to_1{$name}){
+      $rnaseqc{$rnaseqc2_to_1{$name}} = $v2{$name};
+    } elsif (defined $rnaseqc2_percent{$name}){
+      $rnaseqc{$rnaseqc2_percent{$name}} = ($v2{$name} =~ /^-?[\d.]+(e-?\d+)?$/i) ? 100 * $v2{$name} : $v2{$name};
+    } else {
+      $rnaseqc{$name} = $v2{$name};
+    }
+  }
+  # derived metric that RNA-SeQC 1 reported directly
+  if ($v2{"Mapped Unique Reads"} && $v2{"Unique Mapping, Vendor QC Passed Reads"}){
+    $rnaseqc{"Mapped Unique Rate of Total"} = $v2{"Mapped Unique Reads"} / $v2{"Unique Mapping, Vendor QC Passed Reads"};
+  }
+} else {
+  # RNA-SeQC 1: header line + value line
+  my @rna_header = split "\t", $rnaseqc_lines[0];
+  my @rna_value  = split "\t", $rnaseqc_lines[1];
+  die "ERROR: RNAseQC header not same length as values (".(scalar(@rna_header))." vs ".(scalar(@rna_value)).")\n" if ((scalar(@rna_header)) ne (scalar(@rna_value)));
+  for (my $i=0; $i < (scalar(@rna_header)); $i++){
+    $rnaseqc{$rna_header[$i]} = $rna_value[$i];
+  }
 }
+
+my @unrecognised;
+foreach my $name (sort keys %rnaseqc){
+  next if $name eq "Sample";
+  next if $name eq "Note";
+  if (defined ($flagstat_translate{$name})){
+    $json{$flagstat_translate{$name}} = $rnaseqc{$name};
+  } else {
+    push @unrecognised, $name;
+  }
+}
+warn "INFO: RNAseQC metrics without a JSON key (not exported): ".join(", ", map { "\"$_\"" } @unrecognised)."\n" if @unrecognised;
 
 # parse flagstat file
 
@@ -128,14 +182,11 @@ close($flag_fh);
 
 ## json file
 
-print "{\n  \"all\": {";
-
-my $counter = 0;
+my @entries;
 foreach my $key (sort keys %json){
-  print "," unless $counter eq 0;
-  print "\n    \"$key\": $json{$key}" unless ($key eq "" || $json{$key} eq "NaN");
-  $counter = 1 unless ($key eq "" ||  $json{$key} eq "NaN");
-  $counter= 0 if  ($key eq "" ||  $json{$key} eq "NaN");
+  next if ($key eq "" || !defined $json{$key} || $json{$key} eq "" || $json{$key} =~ /^-?nan$/i);
+  my $value = $json{$key};
+  $value = "\"$value\"" unless $value =~ /^-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+  push @entries, "    \"$key\": $value";
 }
-print "\n  }\n}\n";
-
+print "{\n  \"all\": {\n".join(",\n", @entries)."\n  }\n}\n";

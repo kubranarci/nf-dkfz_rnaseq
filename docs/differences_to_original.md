@@ -1,6 +1,6 @@
-# nf-dkfz_rnaseq: Differences to the original pipelines
+# nf-rnaseqprofiling: Differences to the original pipelines
 
-This document lists every place where nf-dkfz_rnaseq behaves differently from the pipelines it was ported from. It is meant for anyone comparing results with old runs, writing a methods section, or deciding whether a re-run is needed.
+This document lists every place where nf-rnaseqprofiling behaves differently from the pipelines it was ported from. It is meant for anyone comparing results with old runs, writing a methods section, or deciding whether a re-run is needed.
 
 **Keep it up to date:** every change that makes the pipeline behave differently from the originals must add or update an entry here, in the same pull request (see the checkbox in the PR template).
 
@@ -11,7 +11,7 @@ This document lists every place where nf-dkfz_rnaseq behaves differently from th
 | RNAseqWorkflow (Roddy) | [DKFZ-ODCF/RNAseqWorkflow](https://github.com/DKFZ-ODCF/RNAseqWorkflow) | `master`, commit `f41259c` (2024-06-12); `resources/analysisTools/rnaseqworkflow/rnaseq_processing.sh`, `resources/configurationFiles/analysisRNAseq.xml`, `analysisRNAseqGRCh38.xml` |
 | nf-arriba | [DKFZ-ODCF/nf-arriba](https://github.com/DKFZ-ODCF/nf-arriba) | `master`, commit `b6c6684` (2023-02-24), release 0.4.0; `bin/main.sh`, `nextflow.config` |
 
-Below, "RNAseqWorkflow" and "nf-arriba" refer to these versions, and "this pipeline" to nf-dkfz_rnaseq.
+Below, "RNAseqWorkflow" and "nf-arriba" refer to these versions, and "this pipeline" to nf-rnaseqprofiling.
 
 ## How to read the entries
 
@@ -342,7 +342,7 @@ All Arriba modules are kept in `modules/local/arriba/`: `arriba`, `download` and
 | R (draw_fusions.R) | 3.4.2 | from Arriba package | from the Arriba 2.5.0 container |
 | Salmon / RSEM / RustQC / FastQC / MultiQC | – | – | 1.10.3 / 1.3.3 / 0.2.1 / 0.12.1 / 1.32 |
 
-The exact versions of every run are in `pipeline_info/dkfz_rnaseq_software_mqc_versions.yml` and in the MultiQC report.
+The exact versions of every run are in `pipeline_info/rnaseqprofiling_software_mqc_versions.yml` and in the MultiQC report.
 
 ## 9. Additions not in the originals
 

@@ -1,5 +1,5 @@
 //
-// Subworkflow with functionality specific to the nf/dkfz_rnaseq pipeline
+// Subworkflow with functionality specific to the nf-rnaseqprofiling pipeline
 //
 
 /*
@@ -89,7 +89,7 @@ workflow PIPELINE_INITIALISATION {
             def new_meta = meta + [id: group_key]
             if (bam) {
                 // BAM input: a STAR BAM is used as the alignment, any other BAM is re-aligned
-                // (see DKFZ_RNASEQ); layout detected from the reads
+                // (see RNASEQPROFILING); layout detected from the reads
                 return [ group_key, new_meta + [ from_bam: true, single_end: null, transcriptome_bam: transcriptome_bam ?: null ], [ bam ] ]
             } else if (!fastq_2) {
                 return [ group_key, new_meta + [ from_bam: false, single_end:true ], [ fastq_1 ] ]

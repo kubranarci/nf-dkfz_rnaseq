@@ -7,7 +7,7 @@ include { RNASEQC           } from '../../../modules/local/rnaseqc/main'
 include { QUALIMAP_RNASEQ   } from '../../../modules/nf-core/qualimap/rnaseq/main'
 include { QC_JSON           } from '../../../modules/local/qc_json/main'
 include { RUSTQC            } from '../../../modules/nf-core/rustqc/main'
-include { isSkipped         } from '../utils_nfcore_dkfz_rnaseq_pipeline'
+include { isSkipped         } from '../utils_nfcore_rnaseqprofiling_pipeline'
 workflow QC_WF {
     take:
     ch_star_sorted_mkdup_bam     // channel: [val(meta), bam, bai ]

@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea for the nf/dkfz_rnaseq pipeline
+description: Suggest an idea for the nf-rnaseqprofiling pipeline
 labels: enhancement
 body:
   - type: textarea

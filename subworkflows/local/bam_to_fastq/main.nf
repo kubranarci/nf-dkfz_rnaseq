@@ -8,7 +8,7 @@
 //
 
 include { SAMTOOLS_COLLATEFASTQ } from '../../../modules/nf-core/samtools/collatefastq/main'
-include { readLengthFromFastq   } from '../utils_nfcore_dkfz_rnaseq_pipeline'
+include { readLengthFromFastq   } from '../utils_nfcore_rnaseqprofiling_pipeline'
 
 workflow BAM_TO_FASTQ {
     take:

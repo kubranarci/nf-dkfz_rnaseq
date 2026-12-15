@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/nf/dkfz_rnaseq/master/nextflow_schema.json",
-    "title": "nf/dkfz_rnaseq pipeline parameters",
+    "$id": "https://raw.githubusercontent.com/kubranarci/nf-rnaseqprofiling/master/nextflow_schema.json",
+    "title": "nf-rnaseqprofiling pipeline parameters",
     "description": "RNA seq data analysisnextflow  pipeline originated from roddy version developed in DKFZ",
     "type": "object",
     "$defs": {

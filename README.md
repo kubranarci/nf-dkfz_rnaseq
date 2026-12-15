@@ -1,7 +1,7 @@
-# nf/dkfz_rnaseq
+# nf-rnaseqprofiling
 
-[![Open in GitHub Codespaces](https://img.shields.io/badge/Open_In_GitHub_Codespaces-black?labelColor=grey&logo=github)](https://github.com/codespaces/new/nf/dkfz_rnaseq)
-[![GitHub Actions CI Status](https://github.com/nf/dkfz_rnaseq/actions/workflows/nf-test.yml/badge.svg)](https://github.com/nf/dkfz_rnaseq/actions/workflows/nf-test.yml)
+[![Open in GitHub Codespaces](https://img.shields.io/badge/Open_In_GitHub_Codespaces-black?labelColor=grey&logo=github)](https://github.com/codespaces/new/kubranarci/nf-rnaseqprofiling)
+[![GitHub Actions CI Status](https://github.com/kubranarci/nf-rnaseqprofiling/actions/workflows/nf-test.yml/badge.svg)](https://github.com/kubranarci/nf-rnaseqprofiling/actions/workflows/nf-test.yml)
 [![nf-test](https://img.shields.io/badge/unit_tests-nf--test-337ab7.svg)](https://www.nf-test.com)
 [![Nextflow](https://img.shields.io/badge/version-%E2%89%A525.04.0-green?style=flat&logo=nextflow&logoColor=white&color=%230DC09D&link=https%3A%2F%2Fnextflow.io)](https://www.nextflow.io/)
 [![run with conda](http://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/en/latest/)
@@ -12,13 +12,13 @@
 ## Introduction
 
 
-**nf/dkfz_rnaseq** is a bioinformatics pipeline that processes bulk RNA sequencing data (both single-end and paired-end) to perform comprehensive alignment, quality control, multi-algorithmic expression quantification, and fusion transcript detection. 
+**nf-rnaseqprofiling** is a bioinformatics pipeline that processes bulk RNA sequencing data (both single-end and paired-end) to perform comprehensive alignment, quality control, multi-algorithmic expression quantification, and fusion transcript detection. 
 
 It is designed for high-throughput, robust analysis. The pipeline leverages standard genomic and transcriptomic references to dynamically map reads using STAR, while providing highly parallelized multi-tool quantification using featureCounts, Kallisto, RSEM, and Salmon. It incorporates FPKM/DEXSeq calculation arrays, and structural fusion plotting. Data is accurately routed through a Nextflow architecture to output sorted alignments, extensive aggregated QC metrics, raw count matrices, rescaled transcript abundances, and annotated fusion calls.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/metromap.svg">
-  <img alt="nf/dkfz_rnaseq metro map" src="docs/images/metromap.svg">
+  <img alt="nf-rnaseqprofiling metro map" src="docs/images/metromap.svg">
 </picture>
 
 ### Pipeline Steps
@@ -50,7 +50,7 @@ Optional columns: `bam` (BAM instead of FASTQ: a STAR BAM is used as the alignme
 Run the pipeline on the cluster:
 
 ```bash
-nextflow run kubranarci/nf-dkfz_rnaseq -r dev \
+nextflow run kubranarci/nf-rnaseqprofiling -r dev \
    -profile singularity \
    --input samplesheet.csv \
    --fasta <reference.fa> \
@@ -67,7 +67,7 @@ nextflow run kubranarci/nf-dkfz_rnaseq -r dev \
 ## Credits
 
 
-nf-dkfz_rnaseq was ported to Nextflow by kubranarci.
+nf-rnaseqprofiling was ported to Nextflow by kubranarci.
 
 This pipeline is a modern Nextflow adaptation of the original HIPO2 RNAseq workflow developed at the German Cancer Research Center (DKFZ). We thank the original authors for their extensive assistance and foundational architecture:
 
@@ -86,7 +86,7 @@ If you would like to contribute to this pipeline, please see the [contributing g
 ## Citations
 
 <!-- TODO nf-core: Add citation for pipeline after first release. Uncomment lines below and update Zenodo doi and badge at the top of this file. -->
-<!-- If you use nf/dkfz_rnaseq for your analysis, please cite it using the following doi: [10.5281/zenodo.XXXXXX](https://doi.org/10.5281/zenodo.XXXXXX) -->
+<!-- If you use nf-rnaseqprofiling for your analysis, please cite it using the following doi: [10.5281/zenodo.XXXXXX](https://doi.org/10.5281/zenodo.XXXXXX) -->
 
 <!-- TODO nf-core: Add bibliography of tools and data used in your pipeline -->
 

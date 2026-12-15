@@ -1,4 +1,4 @@
-# `nf-dkfz_rnaseq`: Contributing Guidelines
+# `nf-rnaseqprofiling`: Contributing Guidelines
 
 Hi there!
 Many thanks for taking an interest in improving kubranarci/nf-dkfz_rnase.
@@ -14,7 +14,7 @@ Contributions to the code are even more welcome ;
 If you'd like to write some code for kubranarci/nf-dkfz_rnase, the standard workflow is as follows:
 
 1. Check that there isn't already an issue about your idea in the [kubranarci/nf-dkfz_rnase issues](https://github.com/kubranarci/nf-dkfz_rnase/issues) to avoid duplicating work. If there isn't one already, please create one so that others know you're working on this
-2. [Fork](https://help.github.com/en/github/getting-started-with-github/fork-a-repo) the [nf-dkfz_rnaseq repository](https://github.com/kubranarci/nf-dkfz_rnaseq) to your GitHub account
+2. [Fork](https://help.github.com/en/github/getting-started-with-github/fork-a-repo) the [nf-rnaseqprofiling repository](https://github.com/kubranarci/nf-rnaseqprofiling) to your GitHub account
 3. Make the necessary changes / additions within your forked repository following [Pipeline conventions](#pipeline-contribution-conventions)
 4. Submit a Pull Request against the `dev` branch and wait for the code to be reviewed and merged
 
@@ -85,7 +85,7 @@ This repo includes a devcontainer configuration which will create a GitHub Codes
 
 To get started:
 
-- Open the repo in [Codespaces](https://github.com/nf/dkfz_rnaseq/codespaces)
+- Open the repo in [Codespaces](https://github.com/kubranarci/nf-rnaseqprofiling/codespaces)
 - Tools installed
   - nf-core
   - Nextflow

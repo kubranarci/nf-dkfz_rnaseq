@@ -8,7 +8,7 @@ include { FASTQC                 } from '../modules/nf-core/fastqc/main'
 include { paramsSummaryMap       } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
-include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
+include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
 include { STAR_WF                } from '../subworkflows/local/star_wf/main'
 include { STAR_ARRIBA_WF         } from '../subworkflows/local/star_arriba_wf/main'
 include { KALLISTO_WF            } from '../subworkflows/local/kallisto_wf/main'
@@ -20,8 +20,8 @@ include { FEATURECOUNTS_WF as FEATURECOUNTS_PLAIN   } from '../subworkflows/loca
 include { FEATURECOUNTS_WF as  FEATURECOUNTS_DEXSEQ } from '../subworkflows/local/featurecounts_wf/main'
 include { PREPARE_GENOME            } from '../subworkflows/local/prepare_genome/main'
 include { BAM_TO_FASTQ              } from '../subworkflows/local/bam_to_fastq/main'
-include { isSkipped                 } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
-include { inspectBam                } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
+include { isSkipped                 } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
+include { inspectBam                } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -29,7 +29,7 @@ include { inspectBam                } from '../subworkflows/local/utils_nfcore_d
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
-workflow DKFZ_RNASEQ {
+workflow RNASEQPROFILING {
 
     take:
     ch_input // channel: samplesheet read in from --input
@@ -355,7 +355,7 @@ workflow DKFZ_RNASEQ {
         .mix(topic_versions_string)
         .collectFile(
             storeDir: "${params.outdir}/pipeline_info",
-            name:  'dkfz_rnaseq_software_'  + 'mqc_'  + 'versions.yml',
+            name:  'rnaseqprofiling_software_'  + 'mqc_'  + 'versions.yml',
             sort: true,
             newLine: true
         ).set { ch_collated_versions }

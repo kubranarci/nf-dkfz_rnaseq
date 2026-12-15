@@ -29,7 +29,7 @@ include { KALLISTO_INDEX                       } from '../../../modules/nf-core/
 include { RSEM_PREPAREREFERENCE                } from '../../../modules/nf-core/rsem/preparereference/main'
 include { FIND_CONCATENATE                     } from '../../../modules/nf-core/find/concatenate/main'
 include { ARRIBA_REFERENCES                    } from '../arriba_references/main'
-include { isSkipped; readLengthFromFastq       } from '../utils_nfcore_dkfz_rnaseq_pipeline'
+include { isSkipped; readLengthFromFastq       } from '../utils_nfcore_rnaseqprofiling_pipeline'
 
 workflow PREPARE_GENOME {
 
@@ -266,7 +266,7 @@ workflow PREPARE_GENOME {
             storeDir: "${params.outdir}/genome",
             sort: true,
             newLine: true,
-            seed: "# References of nf-dkfz_rnaseq, written ${new Date().format('yyyy-MM-dd HH:mm')}.\n" +
+            seed: "# References of nf-rnaseqprofiling, written ${new Date().format('yyyy-MM-dd HH:mm')}.\n" +
                   "# Reuse with: -params-file references.yaml (add --references given to make sure nothing is rebuilt)."
         )
 

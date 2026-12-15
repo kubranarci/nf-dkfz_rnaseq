@@ -1,10 +1,10 @@
 nextflow_function {
 
-    name "Test functions of utils_nfcore_dkfz_rnaseq_pipeline"
+    name "Test functions of utils_nfcore_rnaseqprofiling_pipeline"
     script "../main.nf"
     tag "subworkflows"
     tag "subworkflows_local"
-    tag "utils_nfcore_dkfz_rnaseq_pipeline"
+    tag "utils_nfcore_rnaseqprofiling_pipeline"
 
     //
     // inspectBam: STAR @PG header line, paired flag of the first record

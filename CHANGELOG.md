@@ -1,11 +1,13 @@
-# nf/dkfz_rnaseq: Changelog
+# nf-rnaseqprofiling: Changelog
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## v1.0.0dev - [date]
 
-Initial release of nf/dkfz_rnaseq, created with the [nf-core](https://nf-co.re/) template.
+Initial release of nf-rnaseqprofiling, created with the [nf-core](https://nf-co.re/) template.
+
+Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING`, `subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline`, versions file `rnaseqprofiling_software_mqc_versions.yml`).
 
 ### `Added`
 

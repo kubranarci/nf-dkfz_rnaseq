@@ -1,9 +1,9 @@
 #!/usr/bin/env nextflow
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    nf/dkfz_rnaseq
+    nf-rnaseqprofiling
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    Github : https://github.com/nf/dkfz_rnaseq
+    Github : https://github.com/kubranarci/nf-rnaseqprofiling
 ----------------------------------------------------------------------------------------
 */
 
@@ -12,7 +12,7 @@
     IMPORT FUNCTIONS / MODULES / SUBWORKFLOWS / WORKFLOWS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
-include { getGenomeAttribute      } from './subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
+include { getGenomeAttribute      } from './subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
 //   This is an example of how to use getGenomeAttribute() to fetch parameters
 //   from igenomes.config using `--genome`
 params.fasta = getGenomeAttribute('fasta')
@@ -20,9 +20,9 @@ params.fai   = getGenomeAttribute('fai')
 params.star  = getGenomeAttribute('star')
 params.gtf   = getGenomeAttribute('gtf')
 
-include { DKFZ_RNASEQ  } from './workflows/dkfz_rnaseq'
-include { PIPELINE_INITIALISATION } from './subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
-include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
+include { RNASEQPROFILING  } from './workflows/rnaseqprofiling'
+include { PIPELINE_INITIALISATION } from './subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
+include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -41,7 +41,7 @@ include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_dkfz
 //
 // WORKFLOW: Run main analysis pipeline depending on type of input
 //
-workflow NF_DKFZ_RNASEQ {
+workflow NF_RNASEQPROFILING {
 
     take:
     samplesheet // channel: samplesheet read in from --input
@@ -51,11 +51,11 @@ workflow NF_DKFZ_RNASEQ {
     //
     // WORKFLOW: Run pipeline
     //
-    DKFZ_RNASEQ (
+    RNASEQPROFILING (
         samplesheet
     )
     emit:
-    multiqc_report = DKFZ_RNASEQ.out.multiqc_report // channel: /path/to/multiqc_report.html
+    multiqc_report = RNASEQPROFILING.out.multiqc_report // channel: /path/to/multiqc_report.html
 }
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -84,7 +84,7 @@ workflow {
     //
     // WORKFLOW: Run main workflow
     //
-    NF_DKFZ_RNASEQ (
+    NF_RNASEQPROFILING (
         PIPELINE_INITIALISATION.out.samplesheet
     )
     //
@@ -93,7 +93,7 @@ workflow {
     PIPELINE_COMPLETION (
         params.outdir,
         params.monochrome_logs,
-        NF_DKFZ_RNASEQ.out.multiqc_report
+        NF_RNASEQPROFILING.out.multiqc_report
     )
 }
 

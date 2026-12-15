@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/nf/dkfz_rnaseq/master/assets/schema_input.json",
-    "title": "nf/dkfz_rnaseq pipeline - params.input schema",
+    "$id": "https://raw.githubusercontent.com/kubranarci/nf-rnaseqprofiling/master/assets/schema_input.json",
+    "title": "nf-rnaseqprofiling pipeline - params.input schema",
     "description": "Schema for the file provided with params.input",
     "type": "array",
     "items": {

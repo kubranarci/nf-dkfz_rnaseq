@@ -5,9 +5,9 @@ nf_core_version: 3.5.1
 lint:
   files_unchanged:
     - CODE_OF_CONDUCT.md
-    - assets/nf-core-dkfz_rnaseq_logo_light.png
-    - docs/images/nf-core-dkfz_rnaseq_logo_light.png
-    - docs/images/nf-core-dkfz_rnaseq_logo_dark.png
+    - assets/nf-core-rnaseqprofiling_logo_light.png
+    - docs/images/nf-core-rnaseqprofiling_logo_light.png
+    - docs/images/nf-core-rnaseqprofiling_logo_dark.png
     - .github/ISSUE_TEMPLATE/bug_report.yml
     - .github/CONTRIBUTING.md
     - .github/PULL_REQUEST_TEMPLATE.md
@@ -23,9 +23,9 @@ lint:
     - report_comment
   files_exist:
     - CODE_OF_CONDUCT.md
-    - assets/nf-core-dkfz_rnaseq_logo_light.png
-    - docs/images/nf-core-dkfz_rnaseq_logo_light.png
-    - docs/images/nf-core-dkfz_rnaseq_logo_dark.png
+    - assets/nf-core-rnaseqprofiling_logo_light.png
+    - docs/images/nf-core-rnaseqprofiling_logo_light.png
+    - docs/images/nf-core-rnaseqprofiling_logo_dark.png
     - .github/ISSUE_TEMPLATE/config.yml
     - .github/workflows/awstest.yml
     - .github/workflows/awsfulltest.yml
@@ -35,7 +35,7 @@ lint:
 
 template:
   org: nf
-  name: dkfz_rnaseq
+  name: rnaseqprofiling
   description: RNA seq data analysisnextflow  pipeline originated from roddy version
     developed in DKFZ
   author: kubranarci

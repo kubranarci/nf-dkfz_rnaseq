@@ -1,0 +1,36 @@
+{
+    "stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "annotation"
+                    },
+                    "annotation.chrXYMT.rRNA.gtf:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:10:29.065340032"
+    },
+    "GENCODE-like GTF: chrX, chrY, chrM and rRNA genes": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "annotation"
+                    },
+                    "annotation.chrXYMT.rRNA.gtf:md5,85779167dd7f690a70fb41f540fe71c7"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:10:20.753678869"
+    }
+}

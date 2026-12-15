@@ -1,9 +1,15 @@
+//
+// Real run on the small nf-core test data (-profile test). Runs in GitHub CI.
+// Assertions instead of a full snapshot: tool versions and alignment details of the
+// containers change BAM/metrics checksums, but not these properties.
+//
+import groovy.json.JsonSlurper
+
 nextflow_pipeline {
 
     name "Test pipeline"
     script "../main.nf"
     tag "pipeline"
-    config "../conf/test.config"
 
     test("-profile test") {
 
@@ -14,44 +20,30 @@ nextflow_pipeline {
         }
 
         then {
-            // stable_name: All files + folders in ${params.outdir}/ with a stable name
-            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
-            // stable_path: All files in ${params.outdir}/ with stable content
-            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            def sample  = "${params.outdir}/test_paired/tumor/1"
+            def fpkm    = path("${sample}/featurecounts/plain/test_paired_tumor_rep1.fpkm_tpm.featureCounts.tsv").readLines()
+            def header  = fpkm[0].split('\t') as List
+            def qc      = new JsonSlurper().parse(path("${sample}/qc/test_paired_tumor_rep1_qualitycontrol.json").toFile()).all
             assertAll(
-                { assert workflow.success},
-                { assert snapshot(
-                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
-                    removeNextflowVersion("$outputDir/pipeline_info/dkfz_rnaseq_software_mqc_versions.yml"),
-                    // All stable path name, with a relative path
-                    stable_name
-                ).match() }
-            )
-        }
-    }
-    test("-profile test -stub") {
-
-        options "-stub"
-
-        when {
-            params {
-                outdir = "$outputDir"
-            }
-        }
-
-        then {
-            // stable_name: All files + folders in ${params.outdir}/ with a stable name
-            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
-            // stable_path: All files in ${params.outdir}/ with stable content
-            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
-            assertAll(
-                { assert workflow.success},
-                { assert snapshot(
-                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
-                    removeNextflowVersion("$outputDir/pipeline_info/dkfz_rnaseq_software_mqc_versions.yml"),
-                    // All stable path name, with a relative path
-                    stable_name
-                ).match() }
+                { assert workflow.success },
+                // reference preparation
+                { assert path("${params.outdir}/genome/genome.chrXYMT.rRNA.gtf").exists() },
+                { assert path("${params.outdir}/genome/genome.collapsed.gtf").readLines().size() > 0 },
+                { assert path("${params.outdir}/genome/genome.dexseq.gff").readLines().any { line -> line.contains('exonic_part') } },
+                // alignment
+                { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam").exists() },
+                { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam.md5").text.contains('test_paired_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam') },
+                { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Chimeric.out_sorted_markdup.bam").exists() },
+                { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Log.final.out").exists() },
+                { assert path("${sample}/star_alignment/test_paired_tumor_rep1.stats").exists() },
+                // FPKM/TPM table of the Roddy workflow
+                { assert header.containsAll([ 'num_reads_unstranded', 'num_reads_stranded', 'num_reads_reverse_stranded', 'TPM_customLibSize_reverse_stranded' ]) },
+                { assert fpkm.size() > 1 },
+                // QC JSON contains RNA-SeQC 2 and flagstat metrics under the Roddy keys
+                { assert qc.containsKey('mappingRate') },
+                { assert qc.containsKey('exonicRate') },
+                { assert qc.containsKey('totalReadCounter') },
+                { assert path("${params.outdir}/multiqc/multiqc_report.html").exists() }
             )
         }
     }

@@ -1,0 +1,36 @@
+{
+    "transcripts of excluded genes leave the library size": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "sample"
+                    },
+                    "abundance.rescaled.tsv:md5,5abf789b1f4d929a0ac8ba62c1a8fcc5"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:18:26.972976336"
+    },
+    "stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "sample"
+                    },
+                    "abundance.rescaled.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:18:33.674416113"
+    }
+}

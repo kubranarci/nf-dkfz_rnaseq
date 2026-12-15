@@ -1,0 +1,55 @@
+nextflow_process {
+
+    name "Test Process KALLISTO_RESCALE"
+    script "../main.nf"
+    process "KALLISTO_RESCALE"
+    tag "modules"
+    tag "modules_local"
+    tag "kallisto_rescale"
+
+    test("transcripts of excluded genes leave the library size") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ], file("${projectDir}/tests/data/unit/kallisto_sample", checkIfExists: true) ]
+                input[1] = [ [ id:'exclude' ], file("${projectDir}/tests/data/unit/annotation.chrXYMT.rRNA.gtf", checkIfExists: true) ]
+                input[2] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def tpm = path(process.out.rescaled[0][1]).readLines().drop(1).collectEntries { line -> def f = line.split('\t'); [ (f[0]): f[4] as double ] }
+            // ENST06a (chrX) and ENST04a (rRNA) are excluded: 1e6 / (200000 + 300000 + 100000)
+            def scale = 1000000 / 600000
+            assertAll(
+                { assert process.success },
+                { assert Math.abs(tpm['ENST01a'] - 200000 * scale) < 1e-3 },
+                { assert Math.abs(tpm['ENST06a'] - 250000 * scale) < 1e-3 },
+                // the first transcript is part of the sums (the original skipped it)
+                { assert Math.abs(tpm.values().sum() - 1000000 * scale) < 1e-3 },
+                { assert snapshot(process.out.rescaled).match() }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ], file("${projectDir}/tests/data/unit/kallisto_sample", checkIfExists: true) ]
+                input[1] = [ [ id:'exclude' ], file("${projectDir}/tests/data/unit/annotation.chrXYMT.rRNA.gtf", checkIfExists: true) ]
+                input[2] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.rescaled).match() }
+            )
+        }
+    }
+}

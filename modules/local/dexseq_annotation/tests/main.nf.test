@@ -1,0 +1,51 @@
+nextflow_process {
+
+    name "Test Process DEXSEQ_ANNOTATION"
+    script "../main.nf"
+    process "DEXSEQ_ANNOTATION"
+    tag "modules"
+    tag "modules_local"
+    tag "dexseq_annotation"
+
+    test("flattened exonic parts, reproducible") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def lines = path(process.out.gff[0][1]).readLines()
+            assertAll(
+                { assert process.success },
+                { assert lines.any { line -> line.split('\t')[2] == 'exonic_part' } },
+                // like the DKFZ version of the script: no transcript list in the attributes
+                { assert !lines.any { line -> line.contains('transcripts') } },
+                // overlapping genes on the same strand form one aggregate gene
+                { assert lines.any { line -> line.split('\t')[2] == 'aggregate_gene' && line.contains('ENSG01') && line.contains('ENSG02') } },
+                // PYTHONHASHSEED is pinned: the file content is stable
+                { assert snapshot(process.out.gff).match() }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                input[0] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.gff).match() }
+            )
+        }
+    }
+}

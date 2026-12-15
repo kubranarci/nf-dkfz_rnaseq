@@ -1,0 +1,58 @@
+nextflow_process {
+
+    name "Test Process FKPM_CALCULATOR_DEXSEQ"
+    script "../main.nf"
+    process "FKPM_CALCULATOR_DEXSEQ"
+    tag "modules"
+    tag "modules_local"
+    tag "fkpm_calculator_dexseq"
+
+    test("s0/s1/s2 count files end up in the unstranded/stranded/reverse_stranded columns") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ], [ file("${projectDir}/tests/data/unit/sample_s0.featureCounts.tsv", checkIfExists: true), file("${projectDir}/tests/data/unit/sample_s1.featureCounts.tsv", checkIfExists: true), file("${projectDir}/tests/data/unit/sample_s2.featureCounts.tsv", checkIfExists: true) ] ]
+                input[1] = [ [ id:'sample' ], [ file("${projectDir}/tests/data/unit/sample_s0.featureCounts.tsv.summary", checkIfExists: true), file("${projectDir}/tests/data/unit/sample_s1.featureCounts.tsv.summary", checkIfExists: true), file("${projectDir}/tests/data/unit/sample_s2.featureCounts.tsv.summary", checkIfExists: true) ] ]
+                input[2] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                input[3] = [ [ id:'exclude' ], file("${projectDir}/tests/data/unit/annotation.chrXYMT.rRNA.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def lines  = path(process.out.fpkm_tpm[0][1]).readLines()
+            def header = lines[0].split('\t') as List
+            def row    = lines.find { line -> line.contains('ENSG01') }.split('\t')
+            def col    = { String name -> row[header.indexOf(name)] as double }
+            assertAll(
+                { assert process.success },
+                // fixtures: s0 = s1 + s2, s1 = 10 x n, s2 = 1000 x n
+                { assert col('num_reads_unstranded') == 1010 },
+                { assert col('num_reads_stranded') == 10 },
+                { assert col('num_reads_reverse_stranded') == 1000 },
+                { assert snapshot(process.out.fpkm_tpm).match() }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ], [ file("${projectDir}/tests/data/unit/sample_s0.featureCounts.tsv", checkIfExists: true), file("${projectDir}/tests/data/unit/sample_s1.featureCounts.tsv", checkIfExists: true), file("${projectDir}/tests/data/unit/sample_s2.featureCounts.tsv", checkIfExists: true) ] ]
+                input[1] = [ [ id:'sample' ], [ file("${projectDir}/tests/data/unit/sample_s0.featureCounts.tsv.summary", checkIfExists: true), file("${projectDir}/tests/data/unit/sample_s1.featureCounts.tsv.summary", checkIfExists: true), file("${projectDir}/tests/data/unit/sample_s2.featureCounts.tsv.summary", checkIfExists: true) ] ]
+                input[2] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                input[3] = [ [ id:'exclude' ], file("${projectDir}/tests/data/unit/annotation.chrXYMT.rRNA.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.fpkm_tpm).match() }
+            )
+        }
+    }
+}

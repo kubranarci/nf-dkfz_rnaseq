@@ -1,0 +1,53 @@
+{
+    "stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "sample"
+                    },
+                    "sample_qualitycontrol.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:11:07.005328784"
+    },
+    "RNA-SeQC 1 metrics (original format)": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "sample"
+                    },
+                    "sample_qualitycontrol.json:md5,984533f9f332c6c43a994f74cd6611ec"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:10:59.937413376"
+    },
+    "RNA-SeQC 2 metrics": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "sample"
+                    },
+                    "sample_qualitycontrol.json:md5,0a75de813e217f99bf78c4868a1cb0d6"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:10:52.345806563"
+    }
+}

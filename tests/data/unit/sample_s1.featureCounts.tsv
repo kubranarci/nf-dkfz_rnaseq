@@ -1,0 +1,11 @@
+# Program:featureCounts v2.0.6; Command:"featureCounts" "-s" "1"
+Geneid	Chr	Start	End	Strand	Length	sample.mdup.bam
+ENSG01	chr1	1	303	+	303	10
+ENSG02	chr1	1	202	+	202	20
+ENSG03	chr1	1	202	-	202	30
+ENSG04	chr1	1	121	-	121	40
+ENSG05	chr2	1	402	+	402	50
+ENSG06	chrX	1	302	+	302	60
+ENSG07	chrY	1	201	-	201	70
+ENSG08	chrM	1	191	+	191	80
+ENSG09	chr2	1	151	-	151	90

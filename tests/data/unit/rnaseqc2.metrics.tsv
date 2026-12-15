@@ -1,0 +1,25 @@
+Sample	s1
+Mapping Rate	0.95
+Unique Rate of Mapped	0.9
+Duplicate Rate of Mapped	0.2
+Base Mismatch	0.004
+End 1 Mapping Rate	0.96
+End 2 Mapping Rate	0.94
+End 1 Sense Rate	0.021
+End 2 Sense Rate	0.979
+Exonic Rate	0.8
+Intronic Rate	0.1
+Intergenic Rate	0.05
+rRNA Rate	0.01
+Mapped Reads	1900
+Mapped Unique Reads	1710
+Unique Mapping, Vendor QC Passed Reads	2000
+Split Reads	300
+rRNA Reads	19
+Total Mapped Pairs	900
+Estimated Library Complexity	12345
+Genes Detected	800
+Read Length	151
+Average Fragment Length	250
+Fragment Length Std	nan
+Mean 3' bias	0.5

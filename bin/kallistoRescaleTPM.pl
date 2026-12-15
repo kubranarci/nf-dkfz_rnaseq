@@ -15,6 +15,10 @@
 use strict;
 use List::Util 'sum';
 
+# Sum hash values in a fixed (sorted key) order. Perl's hash order is random per run, and summing
+# floating point numbers in a different order changes the last digits of FPKM/TPM values.
+sub sum_sorted { my ($h) = @_; return sum(map { $h->{$_} } sort keys %{$h}); }
+
 my $usage = "\n\tUSAGE: $0 [kallisto abundance.tsv file] [ignore GTF file] [optional: annotation GTF for transcript -> gene mapping]\n\n";
 
 #######################################################################################################################
@@ -141,8 +145,8 @@ warn "PROCESS COMPLETE : 5 : reading files\n";
 
 warn "STARTING PROCESS : 6 : calculating total TPMs\n";
 
-my $tpm_sum_all = sum values %tpm_counts_all;
-my $tpm_sum = sum values %tpm_counts;
+my $tpm_sum_all = sum_sorted(\%tpm_counts_all);
+my $tpm_sum = sum_sorted(\%tpm_counts);
 my $tpm_scaler = $tpm_sum_all/$tpm_sum;
 
 warn "-------- PROCESS : 6 : calculating total TPMs : $kallisto_file : total TPMs : all : $tpm_sum_all\n";

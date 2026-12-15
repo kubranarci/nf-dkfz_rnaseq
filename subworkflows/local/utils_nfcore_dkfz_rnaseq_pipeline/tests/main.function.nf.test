@@ -1,0 +1,124 @@
+nextflow_function {
+
+    name "Test functions of utils_nfcore_dkfz_rnaseq_pipeline"
+    script "../main.nf"
+    tag "subworkflows"
+    tag "subworkflows_local"
+    tag "utils_nfcore_dkfz_rnaseq_pipeline"
+
+    //
+    // readLengthFromFastq: longest of the first 1000 reads (reads 1001+ are 300 bp)
+    //
+    test("readLengthFromFastq - samples the first 1000 reads") {
+        function "readLengthFromFastq"
+        when {
+            function {
+                """
+                input[0] = file("${projectDir}/tests/data/unit/reads_R1.fastq.gz", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == 151 }
+            )
+        }
+    }
+
+    //
+    // validateInputSamplesheet: one read group per lane, in FASTQ order
+    //
+    test("validateInputSamplesheet - read groups per lane") {
+        function "validateInputSamplesheet"
+        when {
+            function {
+                """
+                def base = [ sample:'P1', status:'tumor', replica:1, library:'libA', single_end:false, from_bam:false, id:'P1_tumor_rep1' ]
+                input[0] = [
+                    'P1_tumor_rep1',
+                    [ base + [ lane:'L001', platform_unit:'FC1' ], base + [ lane:'L002', platform_unit:'FC1' ], base + [ lane:'L001', platform_unit:'FC1' ] ],
+                    [ 'L1_R1.fq.gz', 'L1_R2.fq.gz', 'L2_R1.fq.gz', 'L2_R2.fq.gz', 'L1b_R1.fq.gz', 'L1b_R2.fq.gz' ]
+                ]
+                """
+            }
+        }
+        then {
+            def meta = function.result[0]
+            assertAll(
+                { assert function.success },
+                { assert meta.read_groups*.id == [ 'FC1.L001', 'FC1.L002', 'FC1.L001.2' ] },   // duplicate IDs made unique
+                { assert meta.read_groups*.sample.unique() == [ 'sample_tumor_P1' ] },
+                { assert meta.read_groups*.library.unique() == [ 'libA' ] },
+                { assert meta.lanes == 3 },
+                { assert !meta.containsKey('lane') && !meta.containsKey('platform_unit') },
+                { assert function.result[1].size() == 6 }
+            )
+        }
+    }
+
+    test("validateInputSamplesheet - FASTQ and BAM rows of one sample are rejected") {
+        function "validateInputSamplesheet"
+        when {
+            function {
+                """
+                def base = [ sample:'P1', status:'tumor', replica:1, library:'libA', id:'P1_tumor_rep1', lane:'L1', platform_unit:'FC1' ]
+                input[0] = [
+                    'P1_tumor_rep1',
+                    [ base + [ from_bam:false, single_end:false ], base + [ from_bam:true, single_end:null ] ],
+                    [ 'R1.fq.gz', 'R2.fq.gz', 'x.bam' ]
+                ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert function.stdout.toString().contains('all be FASTQ or all be BAM') || function.stderr.toString().contains('all be FASTQ or all be BAM') }
+            )
+        }
+    }
+
+    //
+    // isSkipped: exact names, no substring matches
+    //
+    test("isSkipped - 'rnaseqc' does not skip 'qc'") {
+        function "isSkipped"
+        when {
+            params {
+                skip_tools = "rnaseqc,rustqc"
+            }
+            function {
+                """
+                input[0] = 'qc'
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == false }
+            )
+        }
+    }
+
+    test("isSkipped - listed tool") {
+        function "isSkipped"
+        when {
+            params {
+                skip_tools = "salmon, rnaseqc"
+            }
+            function {
+                """
+                input[0] = 'rnaseqc'
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == true }
+            )
+        }
+    }
+}

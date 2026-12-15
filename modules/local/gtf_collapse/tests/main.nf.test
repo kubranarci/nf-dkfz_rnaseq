@@ -1,0 +1,52 @@
+nextflow_process {
+
+    name "Test Process GTF_COLLAPSE"
+    script "../main.nf"
+    process "GTF_COLLAPSE"
+    tag "modules"
+    tag "modules_local"
+    tag "gtf_collapse"
+
+    test("collapsed gene model for RNA-SeQC 2") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def lines = path(process.out.gtf[0][1]).readLines().findAll { line -> !line.startsWith('#') }
+            def transcripts = lines.findAll { line -> line.split('\t')[2] == 'transcript' }
+            def exons = { String gene -> lines.findAll { line -> line.split('\t')[2] == 'exon' && line.contains("gene_id \"${gene}\"") }
+                                              .collect { line -> def f = line.split('\t'); (f[3] as int)..(f[4] as int) } }
+            assertAll(
+                { assert process.success },
+                // one transcript per gene
+                { assert transcripts.size() == transcripts.collect { line -> (line =~ /gene_id "([^"]+)"/)[0][1] }.unique().size() },
+                // ENSG01 and ENSG02 overlap on the same strand: the shared bases are removed from both
+                { assert exons('ENSG01').flatten().intersect(exons('ENSG02').flatten()).isEmpty() },
+                { assert snapshot(process.out.gtf).match() }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                input[0] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.gtf).match() }
+            )
+        }
+    }
+}

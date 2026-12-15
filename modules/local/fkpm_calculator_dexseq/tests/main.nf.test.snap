@@ -1,0 +1,36 @@
+{
+    "stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "sample"
+                    },
+                    "sample.fpkm_tpm.featureCounts_dexseq.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:17:49.495144762"
+    },
+    "s0/s1/s2 count files end up in the unstranded/stranded/reverse_stranded columns": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "sample"
+                    },
+                    "sample.fpkm_tpm.featureCounts_dexseq.tsv:md5,3807ebacac390e949602f30771b634b2"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:17:41.523630148"
+    }
+}

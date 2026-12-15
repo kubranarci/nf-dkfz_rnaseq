@@ -1,0 +1,29 @@
+nextflow_process {
+
+    name "Test Process ARRIBA_SOPHIA_SVS"
+    script "../main.nf"
+    process "ARRIBA_SOPHIA_SVS"
+    tag "modules"
+    tag "modules_local"
+    tag "arriba_sophia_svs"
+
+    test("SOPHIA SVs to Arriba -d format") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ], file("${projectDir}/tests/data/unit/sophia_svs.tsv", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                // same result as nf-arriba's convert_sophia_svs.awk on its test file
+                { assert path(process.out.svs[0][1]).text == "22:23632600\t9:133729451\tdownstream\tupstream\n" },
+                { assert snapshot(process.out.svs).match() }
+            )
+        }
+    }
+}

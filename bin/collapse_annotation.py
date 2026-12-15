@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # Author: Francois Aguet
+#
+# Source: GTEx gene model collapse script, broadinstitute/gtex-pipeline (gene_model/collapse_annotation.py).
+# Changes in nf-dkfz_rnaseq: bx-python IntervalTree replaced by the pure Python class below
+# (identical output, checked on test and synthetic GTFs); pandas only imported for --transcript_blacklist.
 import numpy as np
 from collections import defaultdict
 import bisect

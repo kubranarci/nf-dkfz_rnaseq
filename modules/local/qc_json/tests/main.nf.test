@@ -1,0 +1,82 @@
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process QC_JSON"
+    script "../main.nf"
+    process "QC_JSON"
+    tag "modules"
+    tag "modules_local"
+    tag "qc_json"
+
+    test("RNA-SeQC 2 metrics") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ], file("${projectDir}/tests/data/unit/rnaseqc2.metrics.tsv", checkIfExists: true), file("${projectDir}/tests/data/unit/sample.flagstat", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def json = new JsonSlurper().parse(path(process.out.json[0][1]).toFile()).all
+            assertAll(
+                { assert process.success },
+                // RNA-SeQC 2 names mapped to the keys of the Roddy workflow
+                { assert json.mappingRate == 0.95 },
+                { assert json.duplicatesRate == 0.2 },
+                { assert json.rRNARate == 0.01 },
+                { assert json.estimatedLibrarySize == 12345 },
+                { assert json.totalPurityFilteredReadsSequenced == 2000 },
+                { assert json.end1PercentageSense == 2.1 },          // rate 0.021 -> percent
+                { assert json.mappedUniqueRateOfTotal == 0.855 },    // 1710 / 2000
+                { assert !json.containsKey('insertSizeSD') },         // nan is left out
+                // flagstat keys unchanged
+                { assert json.totalReadCounter == 2000 },
+                { assert json.duplicates == 300 },
+                { assert snapshot(process.out.json).match() }
+            )
+        }
+    }
+
+    test("RNA-SeQC 1 metrics (original format)") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ], file("${projectDir}/tests/data/unit/rnaseqc1.metrics.tsv", checkIfExists: true), file("${projectDir}/tests/data/unit/sample.flagstat", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def json = new JsonSlurper().parse(path(process.out.json[0][1]).toFile()).all
+            assertAll(
+                { assert process.success },
+                { assert json.mappingRate == 0.95 },
+                { assert json.end1PercentageSense == 2.1 },
+                { assert json.transcriptsDetected == 8000 },
+                { assert json.totalReadCounter == 2000 },
+                { assert snapshot(process.out.json).match() }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                input[0] = [ [ id:'sample' ], file("${projectDir}/tests/data/unit/rnaseqc2.metrics.tsv", checkIfExists: true), file("${projectDir}/tests/data/unit/sample.flagstat", checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.json).match() }
+            )
+        }
+    }
+}

@@ -16,6 +16,10 @@
 use strict;
 use List::Util 'sum';
 
+# Sum hash values in a fixed (sorted key) order. Perl's hash order is random per run, and summing
+# floating point numbers in a different order changes the last digits of FPKM/TPM values.
+sub sum_sorted { my ($h) = @_; return sum(map { $h->{$_} } sort keys %{$h}); }
+
 use gtfParser;
 
 my $MILLION =    1000000;
@@ -176,12 +180,12 @@ warn "STARTING PROCESS : 6 : calculating total reads counts\n";
 my %all_read_counts = ();
 my %ignore_read_counts = ();
 
-$all_read_counts{0} = sum values %{$read_counts_all{0}};
-$all_read_counts{1} = sum values %{$read_counts_all{1}};
-$all_read_counts{2} = sum values %{$read_counts_all{2}};
-$ignore_read_counts{0} = sum values %{$read_counts{0}};
-$ignore_read_counts{1} = sum values %{$read_counts{1}};
-$ignore_read_counts{2} = sum values %{$read_counts{2}};
+$all_read_counts{0} = sum_sorted($read_counts_all{0});
+$all_read_counts{1} = sum_sorted($read_counts_all{1});
+$all_read_counts{2} = sum_sorted($read_counts_all{2});
+$ignore_read_counts{0} = sum_sorted($read_counts{0});
+$ignore_read_counts{1} = sum_sorted($read_counts{1});
+$ignore_read_counts{2} = sum_sorted($read_counts{2});
 
 warn "-------- PROCESS : 6 : calculating total reads counts/FPKMs : $fc0_file : total reads : all : $all_read_counts{0}\n";
 warn "-------- PROCESS : 6 : calculating total reads counts/FPKMs : $fc1_file : total reads : all : $all_read_counts{1}\n";
@@ -204,12 +208,12 @@ warn "STARTING PROCESS : 7 : calculating total reads FPKMs\n";
 my %all_fpkm_counts = ();   
 my %ignore_fpkm_counts = ();
 
-$all_fpkm_counts{0}    = (sum values %{$read_counts_all_per_length{0}}) * ($BILLION/$all_read_counts{0});
-$all_fpkm_counts{1}    = (sum values %{$read_counts_all_per_length{1}}) * ($BILLION/$all_read_counts{1});
-$all_fpkm_counts{2}    = (sum values %{$read_counts_all_per_length{2}}) * ($BILLION/$all_read_counts{2});
-$ignore_fpkm_counts{0} = (sum values %{$read_counts_per_length{0}})     * ($BILLION/$ignore_read_counts{0});
-$ignore_fpkm_counts{1} = (sum values %{$read_counts_per_length{1}})     * ($BILLION/$ignore_read_counts{1});
-$ignore_fpkm_counts{2} = (sum values %{$read_counts_per_length{2}})     * ($BILLION/$ignore_read_counts{2});
+$all_fpkm_counts{0}    = (sum_sorted($read_counts_all_per_length{0})) * ($BILLION/$all_read_counts{0});
+$all_fpkm_counts{1}    = (sum_sorted($read_counts_all_per_length{1})) * ($BILLION/$all_read_counts{1});
+$all_fpkm_counts{2}    = (sum_sorted($read_counts_all_per_length{2})) * ($BILLION/$all_read_counts{2});
+$ignore_fpkm_counts{0} = (sum_sorted($read_counts_per_length{0}))     * ($BILLION/$ignore_read_counts{0});
+$ignore_fpkm_counts{1} = (sum_sorted($read_counts_per_length{1}))     * ($BILLION/$ignore_read_counts{1});
+$ignore_fpkm_counts{2} = (sum_sorted($read_counts_per_length{2}))     * ($BILLION/$ignore_read_counts{2});
 
 warn "-------- PROCESS : 7 : calculating total reads FPKMs : $fc0_file : total fpkms : all : $all_fpkm_counts{0}\n";
 warn "-------- PROCESS : 7 : calculating total reads FPKMs : $fc1_file : total fpkms : all : $all_fpkm_counts{1}\n";

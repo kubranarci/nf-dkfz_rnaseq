@@ -1,0 +1,5 @@
+chr1	HAVANA	gene	2000	2120	.	-	.	gene_id "ENSG04"; gene_type "rRNA"; gene_name "RRNA1"; level 2;
+chrX	HAVANA	gene	100	500	.	+	.	gene_id "ENSG06"; gene_type "protein_coding"; gene_name "GENEX"; level 2;
+chrY	HAVANA	gene	100	300	.	-	.	gene_id "ENSG07"; gene_type "protein_coding"; gene_name "GENEY"; level 2;
+chrM	HAVANA	gene	10	200	.	+	.	gene_id "ENSG08"; gene_type "Mt_rRNA"; gene_name "MT-RNR1"; level 2;
+chr2	HAVANA	gene	1000	1150	.	-	.	gene_id "ENSG09"; gene_type "rRNA_pseudogene"; gene_name "RRNAP"; level 2;

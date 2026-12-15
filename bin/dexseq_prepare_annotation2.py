@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+#
+# Source: DKFZ-ODCF/RNAseqWorkflow resources/analysisTools/rnaseqworkflow/prepare_reference_data/
+# dexseq_prepare_annotation2.py (vivekbhr/Subread_to_DEXSeq, edited at DKFZ to leave out the transcript list).
+# Changes in nf-dkfz_rnaseq: python3 shebang only.
 
 import sys, collections, itertools, os.path, optparse, os # changed here to add sed
 

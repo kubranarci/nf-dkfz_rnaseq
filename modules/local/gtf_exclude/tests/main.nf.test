@@ -1,0 +1,48 @@
+nextflow_process {
+
+    name "Test Process GTF_EXCLUDE"
+    script "../main.nf"
+    process "GTF_EXCLUDE"
+    tag "modules"
+    tag "modules_local"
+    tag "gtf_exclude"
+
+    test("GENCODE-like GTF: chrX, chrY, chrM and rRNA genes") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def genes = path(process.out.gtf[0][1]).readLines().collect { line -> (line =~ /gene_id "([^"]+)"/)[0][1] }
+            assertAll(
+                { assert process.success },
+                // same selection as the original grep/awk (tests/data/unit/annotation.chrXYMT.rRNA.gtf)
+                { assert path(process.out.gtf[0][1]).text == path("${projectDir}/tests/data/unit/annotation.chrXYMT.rRNA.gtf").text },
+                { assert genes == [ 'ENSG04', 'ENSG06', 'ENSG07', 'ENSG08', 'ENSG09' ] },
+                { assert snapshot(process.out.gtf).match() }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                input[0] = [ [ id:'annotation' ], file("${projectDir}/tests/data/unit/annotation.gtf", checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.gtf).match() }
+            )
+        }
+    }
+}

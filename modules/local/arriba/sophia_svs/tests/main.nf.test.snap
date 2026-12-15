@@ -1,0 +1,19 @@
+{
+    "SOPHIA SVs to Arriba -d format": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "sample"
+                    },
+                    "sample.structural_variants.tsv:md5,06e8fae8134753ce4ff3a77dfd6e9934"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:09:10.018883933"
+    }
+}

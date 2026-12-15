@@ -1,0 +1,36 @@
+{
+    "flattened exonic parts, reproducible": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "annotation"
+                    },
+                    "annotation.dexseq.gff:md5,36954727ed373e820b5c79489116e8f0"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:09:18.108213222"
+    },
+    "stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "annotation"
+                    },
+                    "annotation.dexseq.gff:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ]
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-12-14T15:09:26.304579829"
+    }
+}

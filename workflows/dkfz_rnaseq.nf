@@ -20,8 +20,6 @@ include { FEATURECOUNTS_WF as FEATURECOUNTS_PLAIN   } from '../subworkflows/loca
 include { FEATURECOUNTS_WF as  FEATURECOUNTS_DEXSEQ } from '../subworkflows/local/featurecounts_wf/main'
 include { PREPARE_GENOME            } from '../subworkflows/local/prepare_genome/main'
 include { isSkipped                 } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
-include { inferStrandednessFromStar } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
-include { withStrandedness          } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -86,55 +84,14 @@ workflow DKFZ_RNASEQ {
         ch_multiqc_files = ch_multiqc_files.mix(STAR_WF.out.multiqc_files.map{ _meta, files -> files })
         ch_versions = ch_versions.mix(STAR_WF.out.versions)
 
-        //
-        // Library strandedness: samplesheet value, or inferred from STAR's per-gene counts
-        //
-        ch_strandedness_info = STAR_WF.out.reads_per_gene.map { meta, tab ->
-            def inferred = inferStrandednessFromStar(tab, params.stranded_threshold, params.unstranded_threshold)
-            def given    = meta.strandedness_samplesheet in ['unstranded', 'forward', 'reverse'] ? meta.strandedness_samplesheet : null
-            def used     = given ?: (inferred.strandedness == 'undetermined' ? 'unstranded' : inferred.strandedness)
-            if (given && inferred.strandedness != 'undetermined' && given != inferred.strandedness) {
-                log.warn "${meta.id}: samplesheet strandedness '${given}' differs from the inferred '${inferred.strandedness}' " +
-                         "(forward ${inferred.forward_fraction}, reverse ${inferred.reverse_fraction}). Using '${given}'."
-            }
-            if (!given && inferred.strandedness == 'undetermined') {
-                log.warn "${meta.id}: strandedness could not be inferred (forward ${inferred.forward_fraction}, " +
-                         "reverse ${inferred.reverse_fraction}); treated as unstranded. Set it in the samplesheet to override."
-            }
-            [ meta.id, used, inferred, given ?: 'auto' ]
-        }
-        ch_strandedness = ch_strandedness_info.map { id, used, _inferred, _given -> [ id, used ] }
-
-        ch_strandedness_report = ch_strandedness_info
-            .map { id, used, inferred, given ->
-                "${id}\t${given}\t${inferred.strandedness}\t${inferred.forward_fraction}\t${inferred.reverse_fraction}\t${used}"
-            }
-            .collectFile(
-                name: 'strandedness_mqc.tsv',
-                storeDir: "${params.outdir}/pipeline_info",
-                sort: true,
-                newLine: true,
-                seed: [
-                    "# id: 'strandedness'",
-                    "# section_name: 'Library strandedness'",
-                    "# description: 'Strandedness from the samplesheet or inferred from STAR ReadsPerGene counts (fraction of gene-assigned reads per strand).'",
-                    "# plot_type: 'table'",
-                    "Sample\tSamplesheet\tInferred\tForward fraction\tReverse fraction\tUsed"
-                ].join('\n')
-            )
-        ch_multiqc_files = ch_multiqc_files.mix(ch_strandedness_report)
-
-        ch_mkdup_bam      = withStrandedness(STAR_WF.out.ch_star_sorted_mkdup_bam, ch_strandedness)
-        ch_unsorted_bam   = withStrandedness(STAR_WF.out.ch_star_unsorted_bam, ch_strandedness)
-        ch_transcript_bam = withStrandedness(STAR_WF.out.ch_star_transcripts, ch_strandedness)
     }
 
     if (isSkipped("qc")) {
         log.warn "Skipping all alignment QC (fingerprinting, RNA-SeQC, Qualimap, RustQC, QC JSON) as requested with --skip_tools."
     } else {
         QC_WF(
-            ch_mkdup_bam,
-            ch_unsorted_bam,
+            STAR_WF.out.ch_star_sorted_mkdup_bam,
+            STAR_WF.out.ch_star_unsorted_bam,
             fasta_ch,
             fai_ch,
             fingerprinting_sites_ch,
@@ -229,7 +186,7 @@ workflow DKFZ_RNASEQ {
     else
     {
         RSEM_WF(
-            ch_transcript_bam,
+            STAR_WF.out.ch_star_transcripts,
             fasta_ch,
             gtf_ch,
             rsem_ch
@@ -263,7 +220,6 @@ workflow DKFZ_RNASEQ {
     {
         KALLISTO_WF(
             ch_samplesheet,
-            ch_strandedness,
             transcriptome_ch,
             gencode_exclude_ch,
             gencode_gtf_ch,

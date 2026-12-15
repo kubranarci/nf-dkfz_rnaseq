@@ -24,8 +24,7 @@ process GTF_EXCLUDE {
     script:
     def prefix = task.ext.prefix ?: gtf.name.replaceAll(/\.gtf(\.gz)?$/, '')
     // Same selection as the original: grep -P "^chr[X|Y|MT]|\brRNA" | awk '$3=="gene"'.
-    // Extended with Ensembl-style contig names (X, Y, MT) so non-'chr' GTFs work too.
-    def regex = task.ext.args ?: '^chr[X|Y|MT]|^(X|Y|MT)\\t|\\brRNA'
+    def regex = task.ext.args ?: '^chr[X|Y|MT]|\\brRNA'
     """
     zcat -f ${gtf} \\
         | grep -P '${regex}' \\

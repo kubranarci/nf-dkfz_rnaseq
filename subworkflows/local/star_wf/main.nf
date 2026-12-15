@@ -2,8 +2,8 @@
 // RUN_STAR
 //
 // 2-pass STAR alignment as in DKFZ-ODCF/RNAseqWorkflow (rnaseq_processing.sh):
-//   - coordinate sorted alignment          -> duplicate marked, indexed  : <id>.mdup.bam
-//   - chimeric alignments (SeparateSAMold) -> sorted, dup marked, indexed : <id>_chimeric.mdup.bam
+//   - coordinate sorted alignment          -> duplicate marked, indexed  : <id>_STAR.Aligned.sortedByCoord.out_markdup.bam
+//   - chimeric alignments (SeparateSAMold) -> sorted, dup marked, indexed : <id>_STAR.Chimeric.out_sorted_markdup.bam
 //   - Chimeric.out.junction, SJ.out.tab and STAR logs are kept
 //   - md5 checksums for both BAM files, sambamba flagstat for the main BAM
 // The unsorted BAM (Qualimap) and the transcriptome BAM (RSEM) are emitted but not published,
@@ -115,7 +115,6 @@ workflow STAR_WF {
     ch_star_transcripts      = STAR_ALIGN.out.bam_transcript // channel: [ val(meta), bam ]
     chimera_sam              = STAR_ALIGN.out.sam           // channel: [ val(meta), sam ]
     chimeric_junction        = STAR_ALIGN.out.chimeric_junction // channel: [ val(meta), junction ]
-    reads_per_gene           = STAR_ALIGN.out.read_per_gene_tab // channel: [ val(meta), tab ] (--quantMode GeneCounts)
     flagstat                 = SAMBAMBA_FLAGSTAT.out.stats  // channel: [ val(meta), txt ]
     index                    = star                         // channel: [ val(meta), index ]
 }

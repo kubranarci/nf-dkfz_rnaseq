@@ -4,7 +4,7 @@
 // Fusion calling with Arriba in one of two modes (--arriba_mode):
 //
 //   integrated  DKFZ-ODCF/RNAseqWorkflow: Arriba on the main STAR alignment
-//               (-x <id>.mdup.bam -c <id>_chimeric.mdup.bam). No extra alignment.
+//               (-x and -c: the duplicate marked main and chimeric BAMs of STAR_WF). No extra alignment.
 //   standalone  DKFZ-ODCF/nf-arriba: Arriba on its own STAR alignment (STAR_ARRIBA_WF),
 //               optionally with viral genomes (virus expression + viral alignments).
 //

@@ -41,9 +41,9 @@
                 },
                 "run_kallisto": {
                     "type": "string",
-                    "description": "Kallisto runs: comma-separated list of auto, unstranded, forward, reverse. 'auto' uses the inferred (or samplesheet) strandedness.",
-                    "errorMessage": "Should be a comma-separated list of: auto, unstranded, forward, reverse",
-                    "pattern": "^((auto|unstranded|reverse|forward)?,?)*(?<!,)$",
+                    "description": "Run kallisto with: unstranded, reverse or/and forward",
+                    "errorMessage": "A wrong input has been detected. Should be a comma-separated list of one or more of the following options: unstranded, reverse, forward",
+                    "pattern": "^((unstranded|reverse|forward)?,?)*(?<!,)$",
                     "fa_icon": "fas fa-folder-open"
                 },
                 "multiqc_title": {
@@ -121,22 +121,6 @@
                     "minimum": 1,
                     "description": "Kallisto: standard deviation of the fragment length for single-end samples.",
                     "fa_icon": "fas fa-ruler"
-                },
-                "stranded_threshold": {
-                    "type": "number",
-                    "default": 0.8,
-                    "minimum": 0.5,
-                    "maximum": 1,
-                    "description": "Strandedness inference: minimum fraction of gene-assigned reads on one strand to call a library forward or reverse stranded.",
-                    "fa_icon": "fas fa-exchange-alt"
-                },
-                "unstranded_threshold": {
-                    "type": "number",
-                    "default": 0.1,
-                    "minimum": 0,
-                    "maximum": 0.5,
-                    "description": "Strandedness inference: maximum difference between forward and reverse fractions to call a library unstranded.",
-                    "fa_icon": "fas fa-exchange-alt"
                 }
             }
         },

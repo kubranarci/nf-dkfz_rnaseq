@@ -1,6 +1,9 @@
 //
-// DKFZ cluster tests: GRCh38 references of the ODCF (conf/test_cluster.config), real tools.
-// Not part of GitHub CI. Run on the cluster:
+// DKFZ cluster tests: ODCF GRCh38 references, real tools. Not part of GitHub CI.
+//   - expression part: ENCODE GM12878 subsample (profile test_cluster); prepare the data once with
+//       bash tests/cluster/prepare_gm12878.sh
+//   - Arriba part: nf-arriba test reads in tests/data/arriba, integrated and standalone mode
+// Run on the cluster:
 //   nf-test test --config nf-test.cluster.config --profile +singularity
 //
 import groovy.json.JsonSlurper
@@ -11,24 +14,11 @@ nextflow_pipeline {
     script "../../main.nf"
     tag "cluster"
 
-    test("test_cluster: Roddy RNAseqWorkflow outputs, arriba integrated") {
+    test("test_cluster: GM12878, Roddy RNAseqWorkflow outputs") {
 
         when {
             params {
-                // assets/samplesheet_cluster.csv with absolute paths: nf-test does not start
-                // Nextflow in the repository folder, against which its relative paths resolve
-                def ss = new File("${outputDir}/samplesheet_cluster.csv")
-                ss.parentFile.mkdirs()
-                ss.text = new File("${projectDir}/assets/samplesheet_cluster.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
-                input       = ss.toString()
-                outdir      = "$outputDir"
-                skip_tools  = "salmon"
-                arriba_mode = "integrated"
-                // ODCF Arriba files of nf-arriba 0.4.0
-                arriba_known_fusions   = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/known_fusions_hg38_GRCh38_v2.4.0.tsv.gz"
-                arriba_blacklist       = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/blacklist_hg38_GRCh38_v2.4.0.tsv.gz"
-                arriba_protein_domains = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/protein_domains_hg38_GRCh38_v2.4.0.gff3"
-                arriba_cytobands       = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/cytobands_hg38_GRCh38_v2.4.0.tsv"
+                outdir = "$outputDir"
             }
         }
 
@@ -36,13 +26,19 @@ nextflow_pipeline {
             def results = path(params.outdir).toFile()
             def fpkm_files = []
             results.eachFileRecurse { f -> if (f.name.endsWith('.fpkm_tpm.featureCounts.tsv')) { fpkm_files << f } }
+            def dexseq_files = []
+            results.eachFileRecurse { f -> if (f.name.endsWith('.fpkm_tpm.featureCounts_dexseq.tsv')) { dexseq_files << f } }
             def qc_files = []
             results.eachFileRecurse { f -> if (f.name.endsWith('_qualitycontrol.json')) { qc_files << f } }
             assertAll(
                 { assert workflow.success },
-                { assert fpkm_files.size() > 0 },
-                // featureCounts really ran with three different strand settings: on a stranded library
-                // the stranded and reverse stranded counts differ (they were identical when all runs used -s 0)
+                // paired-end sample (two lanes) and single-end sample
+                { assert path("${params.outdir}/GM12878/control/1/star_alignment/GM12878_control_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam").exists() },
+                { assert path("${params.outdir}/GM12878_SE/control/1/star_alignment/GM12878_SE_control_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam").exists() },
+                { assert fpkm_files.size() == 2 },
+                { assert dexseq_files.size() == 2 },
+                // featureCounts ran with three different strand settings: on this stranded library
+                // the stranded and reverse stranded counts differ
                 { assert fpkm_files.every { f ->
                     def lines  = f.readLines()
                     def header = lines[0].split('\t') as List
@@ -51,29 +47,29 @@ nextflow_pipeline {
                     lines.drop(1).any { line -> def c = line.split('\t'); c[s1] != c[s2] }
                 } },
                 // QC JSON with RNA-SeQC 2 metrics under the Roddy keys
-                { assert qc_files.size() > 0 },
-                { assert qc_files.every { f -> def j = new JsonSlurper().parse(f).all; j.containsKey('mappingRate') && j.containsKey('exonicRate') && j.containsKey('totalReadCounter') } }
+                { assert qc_files.size() == 2 },
+                { assert qc_files.every { f -> def j = new JsonSlurper().parse(f).all; j.containsKey('mappingRate') && j.containsKey('exonicRate') && j.containsKey('totalReadCounter') } },
+                // no fusion calling in this profile
+                { assert !workflow.trace.tasks().any { t -> t.name.contains('ARRIBA') } }
             )
         }
     }
 
-    test("test_cluster_arriba: nf-arriba outputs, arriba standalone with viral genomes") {
+    test("Arriba integrated: nf-arriba test reads on the main and chimeric BAM") {
 
         when {
             params {
-                // assets/samplesheet_cluster.csv with absolute paths: nf-test does not start
+                // assets/samplesheet_cluster_arriba.csv with absolute paths: nf-test does not start
                 // Nextflow in the repository folder, against which its relative paths resolve
-                def ss = new File("${outputDir}/samplesheet_cluster.csv")
+                def ss = new File("${outputDir}/samplesheet_cluster_arriba.csv")
                 ss.parentFile.mkdirs()
-                ss.text = new File("${projectDir}/assets/samplesheet_cluster.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
+                ss.text = new File("${projectDir}/assets/samplesheet_cluster_arriba.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
                 input       = ss.toString()
                 outdir      = "$outputDir"
-                skip_tools  = "salmon,rsem,kallisto,dexseq,rustqc,qualimap"
-                arriba_mode = "standalone"
-                // nf-arriba 0.4.0 references (as in conf/test_cluster_arriba.config)
-                star_arriba_index      = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/STAR_index_GRCh38viral_GENCODE38"
-                fasta_with_virus       = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/GRCh38viral.fa"
-                arriba_gtf             = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/GENCODE38.gtf"
+                // 6 reads per file: featureCounts/DEXSeq would hit a strand setting without reads
+                skip_tools  = "kallisto,salmon,featurecounts,dexseq"
+                arriba_mode = "integrated"
+                // ODCF Arriba files of nf-arriba 0.4.0
                 arriba_known_fusions   = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/known_fusions_hg38_GRCh38_v2.4.0.tsv.gz"
                 arriba_blacklist       = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/blacklist_hg38_GRCh38_v2.4.0.tsv.gz"
                 arriba_protein_domains = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/protein_domains_hg38_GRCh38_v2.4.0.gff3"
@@ -88,9 +84,46 @@ nextflow_pipeline {
                 { assert workflow.success },
                 { assert found('.fusions.tsv').size() > 0 },
                 { assert found('.pdf').size() > 0 },
+                // no second alignment in integrated mode
+                { assert !workflow.trace.tasks().any { t -> t.name.contains('STAR_ARRIBA_WF') } }
+            )
+        }
+    }
+
+    test("Arriba standalone with viral genomes: nf-arriba test reads and references") {
+
+        when {
+            params {
+                def ss = new File("${outputDir}/samplesheet_cluster_arriba.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("${projectDir}/assets/samplesheet_cluster_arriba.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
+                input       = ss.toString()
+                outdir      = "$outputDir"
+                skip_tools  = "kallisto,salmon,featurecounts,dexseq,rustqc,qualimap"
+                arriba_mode = "standalone"
+                // nf-arriba 0.4.0 references (as in conf/test_cluster_arriba.config)
+                star_arriba_index      = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/STAR_index_GRCh38viral_GENCODE38"
+                fasta_with_virus       = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/GRCh38viral.fa"
+                arriba_gtf             = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/GENCODE38.gtf"
+                arriba_known_fusions   = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/known_fusions_hg38_GRCh38_v2.4.0.tsv.gz"
+                arriba_blacklist       = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/blacklist_hg38_GRCh38_v2.4.0.tsv.gz"
+                arriba_protein_domains = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/protein_domains_hg38_GRCh38_v2.4.0.gff3"
+                arriba_cytobands       = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/cytobands_hg38_GRCh38_v2.4.0.tsv"
+                viral_contigs          = "^[AN]C_"
+            }
+        }
+
+        then {
+            def results = path(params.outdir).toFile()
+            def found = { String suffix -> def l = []; results.eachFileRecurse { f -> if (f.name.endsWith(suffix)) { l << f } }; l }
+            assertAll(
+                { assert workflow.success },
+                { assert found('.fusions.tsv').size() > 0 },
+                { assert found('.pdf').size() > 0 },
                 { assert found('_fusions_alignments.bam').size() > 0 },
-                { assert found('.virus_expression.tsv').size() > 0 },
-                { assert found('_virus_alignments.bam').size() > 0 }
+                { assert found('_virus_alignments.bam').size() > 0 },
+                // as nf-arriba's own test (test/test1.sh): the virus NC_001357 is expressed
+                { assert found('.virus_expression.tsv').any { f -> f.text.contains('NC_001357') } }
             )
         }
     }

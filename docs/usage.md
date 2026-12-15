@@ -162,9 +162,14 @@ All differences in behaviour and results are listed in [differences to the origi
 | Unit tests of local modules and functions (`modules/local/**/tests`, `subworkflows/local/**/tests`) | small fixtures in `tests/data/unit` | GitHub CI, laptop | `nf-test test modules/local subworkflows/local --profile +docker` |
 | Pipeline stub tests (`tests/stub.nf.test`): every scenario (both Arriba modes, SOPHIA SVs, BAM input, STAR skipped, single-end Kallisto, `--references given`) | nf-core test FASTQs, no tools run | GitHub CI, laptop | `nf-test test tests/stub.nf.test --profile +docker` |
 | Pipeline test (`tests/default.nf.test`), real tools | nf-core chr22 test data (`-profile test`) | GitHub CI, laptop | `nf-test test tests/default.nf.test --profile +docker` |
-| Cluster tests (`tests/cluster/`), real tools on ODCF GRCh38 references | nf-arriba test reads in `tests/data/arriba`, references under `/omics` | DKFZ cluster only, never in CI | `nf-test test --config nf-test.cluster.config --profile +singularity` |
+| Cluster tests (`tests/cluster/`), real tools on ODCF GRCh38 references | expression part: ENCODE GM12878 subsample (`tests/cluster/prepare_gm12878.sh`); Arriba part: nf-arriba test reads in `tests/data/arriba`; references under `/omics` | DKFZ cluster only, never in CI | `nf-test test --config nf-test.cluster.config --profile +singularity` |
 
-The profiles `test_cluster` and `test_cluster_arriba` read `assets/samplesheet_cluster.csv`, whose FASTQ paths are relative to the repository folder: start these profiles from there (`nextflow run . -profile test_cluster,singularity`). `nf-test.config` ignores `tests/cluster/`, so GitHub CI never picks up the cluster tests. Snapshots of the unit tests contain only data outputs (no tool versions), so they do not change when a container is updated.
+The cluster tests are split in two profiles:
+
+- `test_cluster`: alignment, QC, featureCounts/DEXSeq and the FPKM/TPM tables on real-sized public data, ENCODE GM12878 (lymphoblastoid cell line, run SRR3192657, paired-end, strand-specific). Download it once with `bash tests/cluster/prepare_gm12878.sh [OUTDIR] [N] [BYTES]`: it downloads the start of both FASTQ files (BYTES, default 500 MB each, continuing after broken connections) and takes the first 3 x N read pairs (default N = 1,000,000) into two paired-end lanes of sample `GM12878` and a single-end sample `GM12878_SE`, and writes `samplesheet.csv` with absolute paths. The default OUTDIR is the path the profile reads (`/omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657`); with another OUTDIR, pass `--input <OUTDIR>/samplesheet.csv`.
+- `test_cluster_arriba`: Arriba on the nf-arriba test reads (`assets/samplesheet_cluster_arriba.csv`, 6 reads per file). featureCounts/DEXSeq are skipped there: with so few reads a strand setting can have no assigned reads, which the DKFZ FPKM/TPM scripts do not handle (as in the original). The samplesheet paths are relative to the repository folder, so start this profile from there.
+
+`nf-test.config` ignores `tests/cluster/`, so GitHub CI never picks up the cluster tests. Snapshots of the unit tests contain only data outputs (no tool versions), so they do not change when a container is updated.
 
 ## Running the pipeline
 

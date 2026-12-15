@@ -7,7 +7,7 @@
 // (ARRIBA_DOWNLOAD, needs --genome GRCh38/GRCh37/GRCm38/GRCm39 and internet access).
 //
 
-include { ARRIBA_DOWNLOAD          } from '../../../modules/nf-core/arriba/download/main'
+include { ARRIBA_DOWNLOAD          } from '../../../modules/local/arriba/download/main'
 include { GUNZIP as GUNZIP_VIRAL   } from '../../../modules/nf-core/gunzip/main'
 
 workflow ARRIBA_REFERENCES {

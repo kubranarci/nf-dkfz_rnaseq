@@ -13,7 +13,6 @@ include { STAR_WF                } from '../subworkflows/local/star_wf/main'
 include { STAR_ARRIBA_WF         } from '../subworkflows/local/star_arriba_wf/main'
 include { KALLISTO_WF            } from '../subworkflows/local/kallisto_wf/main'
 include { ARRIBA_WF              } from '../subworkflows/local/arriba_wf/main'
-include { ARRIBA_REFERENCES      } from '../subworkflows/local/arriba_references/main'
 include { QC_WF                  } from '../subworkflows/local/qc_wf/main'
 include { RSEM_WF                } from '../subworkflows/local/rsem_wf/main'
 include { SALMON_WF              } from '../subworkflows/local/salmon_wf/main'
@@ -55,7 +54,7 @@ workflow DKFZ_RNASEQ {
     salmon_ch               = params.salmon_index  ? channel.fromPath(params.salmon_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     fingerprinting_sites_ch = params.fingerprinting_sites ? channel.fromPath(params.fingerprinting_sites, checkIfExists: true).collect() : channel.empty()
 
-    // arriba reference channels (database files are resolved in ARRIBA_REFERENCES)
+    // arriba reference channels (database files are resolved in PREPARE_GENOME)
     star_arriba_index_ch    = params.star_arriba_index ? channel.fromPath(params.star_arriba_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     fasta_with_virus_ch     = params.fasta_with_virus  ? channel.fromPath(params.fasta_with_virus, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     arriba_gtf_ch           = params.arriba_gtf        ? channel.fromPath(params.arriba_gtf, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : gencode_gtf_ch
@@ -187,10 +186,6 @@ workflow DKFZ_RNASEQ {
         // --viral_contigs false (or an empty value) switches viral detection off
         def use_viral         = arriba_standalone && params.viral_contigs instanceof CharSequence && params.viral_contigs.toString().trim()
 
-        ARRIBA_REFERENCES(
-            use_viral && !params.fasta_with_virus
-        )
-
         if (arriba_standalone) {
             STAR_ARRIBA_WF(
                 ch_samplesheet,
@@ -198,7 +193,7 @@ workflow DKFZ_RNASEQ {
                 STAR_WF.out.index,
                 fasta_ch,
                 fasta_with_virus_ch,
-                ARRIBA_REFERENCES.out.viral_fasta,
+                PREPARE_GENOME.out.viral_fasta,
                 arriba_gtf_ch,
                 use_viral
             )
@@ -218,10 +213,10 @@ workflow DKFZ_RNASEQ {
             ch_arriba_alignments,
             ch_arriba_fasta,
             arriba_gtf_ch,
-            ARRIBA_REFERENCES.out.blacklist,
-            ARRIBA_REFERENCES.out.known_fusions,
-            ARRIBA_REFERENCES.out.cytobands,
-            ARRIBA_REFERENCES.out.protein_domains,
+            PREPARE_GENOME.out.arriba_blacklist,
+            PREPARE_GENOME.out.arriba_known,
+            PREPARE_GENOME.out.arriba_cytobands,
+            PREPARE_GENOME.out.arriba_domains,
             params.arriba_mode,
             use_viral
         )

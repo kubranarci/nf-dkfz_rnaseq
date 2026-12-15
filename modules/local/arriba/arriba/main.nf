@@ -1,3 +1,6 @@
+// Origin: nf-core/modules arriba/arriba at 025a6f7, kept locally with all Arriba modules in modules/local/arriba.
+// Local changes: per-sample chimeric file and structural variants (-d) in the input tuple instead of
+// passing the cytobands file as -d (an nf-core bug: -d is Arriba's WGS SV input); known fusions used for -k and -t.
 process ARRIBA_ARRIBA {
     tag "$meta.id"
     label 'process_medium'

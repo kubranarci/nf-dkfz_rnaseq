@@ -13,8 +13,8 @@
 // protein domains).
 //
 
-include { ARRIBA_ARRIBA            } from '../../../modules/nf-core/arriba/arriba/main'
-include { ARRIBA_VISUALISATION     } from '../../../modules/nf-core/arriba/visualisation/main'
+include { ARRIBA_ARRIBA            } from '../../../modules/local/arriba/arriba/main'
+include { ARRIBA_VISUALISATION     } from '../../../modules/local/arriba/visualisation/main'
 include { SAMTOOLS_SORT            } from '../../../modules/nf-core/samtools/sort/main'
 include { ARRIBA_SOPHIA_SVS        } from '../../../modules/local/arriba/sophia_svs/main'
 include { ARRIBA_QUANTIFY_VIRUS    } from '../../../modules/local/arriba/quantify_virus/main'

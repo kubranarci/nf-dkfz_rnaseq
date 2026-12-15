@@ -3,7 +3,8 @@
 //
 // Resolves every reference file the pipeline needs. Files given as parameters are used as they are;
 // missing ones are derived from --fasta and --gtf, replacing the manual
-// prepare_reference_data/prepare_gencode_annotation.sh step of DKFZ-ODCF/RNAseqWorkflow.
+// prepare_reference_data/prepare_gencode_annotation.sh step of DKFZ-ODCF/RNAseqWorkflow and the
+// reference download of DKFZ-ODCF/nf-arriba (missing Arriba database files, viral genomes).
 // Derived files are published to <outdir>/genome so they can be passed back in on later runs.
 //
 
@@ -13,6 +14,7 @@ include { GFFREAD                 } from '../../../modules/nf-core/gffread/main'
 include { GTF_EXCLUDE             } from '../../../modules/local/gtf_exclude/main'
 include { GTF_COLLAPSE            } from '../../../modules/local/gtf_collapse/main'
 include { DEXSEQ_ANNOTATION       } from '../../../modules/local/dexseq_annotation/main'
+include { ARRIBA_REFERENCES       } from '../arriba_references/main'
 include { isSkipped               } from '../utils_nfcore_dkfz_rnaseq_pipeline'
 
 workflow PREPARE_GENOME {
@@ -100,6 +102,27 @@ workflow PREPARE_GENOME {
         ch_transcript_fasta = GFFREAD.out.gffread_fasta.collect()
     }
 
+    //
+    // Arriba database files (blacklist, known fusions, protein domains, cytobands) and, for the
+    // standalone mode with viral contigs, the RefSeq viral genomes
+    //
+    ch_arriba_blacklist = channel.value([])
+    ch_arriba_known     = channel.value([])
+    ch_arriba_domains   = channel.value([])
+    ch_arriba_cytobands = channel.value([])
+    ch_viral_fasta      = channel.empty()
+    if (!isSkipped('arriba')) {
+        def arriba_viral = params.arriba_mode == 'standalone' && params.viral_contigs instanceof CharSequence && params.viral_contigs.toString().trim()
+        ARRIBA_REFERENCES(
+            arriba_viral && !params.fasta_with_virus
+        )
+        ch_arriba_blacklist = ARRIBA_REFERENCES.out.blacklist
+        ch_arriba_known     = ARRIBA_REFERENCES.out.known_fusions
+        ch_arriba_domains   = ARRIBA_REFERENCES.out.protein_domains
+        ch_arriba_cytobands = ARRIBA_REFERENCES.out.cytobands
+        ch_viral_fasta      = ARRIBA_REFERENCES.out.viral_fasta
+    }
+
     emit:
     fasta            = ch_fasta             // channel: [ val(meta), fasta ]
     fai              = ch_fai               // channel: [ val(meta), fai ]
@@ -109,6 +132,11 @@ workflow PREPARE_GENOME {
     dexseq_gff       = ch_dexseq_gff        // channel: [ val(meta), gff ]
     rnaseqc_gtf      = ch_rnaseqc_gtf       // channel: [ val(meta), gtf ]
     transcript_fasta = ch_transcript_fasta  // channel: [ val(meta), fasta ]
+    arriba_blacklist = ch_arriba_blacklist  // channel: path or []
+    arriba_known     = ch_arriba_known      // channel: path or []
+    arriba_domains   = ch_arriba_domains    // channel: path or []
+    arriba_cytobands = ch_arriba_cytobands  // channel: path or []
+    viral_fasta      = ch_viral_fasta       // channel: [ val(meta), fasta ] RefSeq viral genomes
 }
 
 //

@@ -1,3 +1,5 @@
+// Origin: nf-core/modules arriba/visualisation at 6d46786, kept locally with all Arriba modules in modules/local/arriba.
+// No local changes.
 process ARRIBA_VISUALISATION {
     tag "$meta.id"
     label 'process_medium'

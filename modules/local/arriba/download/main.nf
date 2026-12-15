@@ -1,3 +1,5 @@
+// Origin: nf-core/modules arriba/download at 6d46786, kept locally with all Arriba modules in modules/local/arriba.
+// No local changes.
 process ARRIBA_DOWNLOAD {
     tag "arriba"
     label 'process_single'

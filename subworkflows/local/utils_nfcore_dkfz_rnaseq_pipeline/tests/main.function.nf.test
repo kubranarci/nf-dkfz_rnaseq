@@ -7,6 +7,63 @@ nextflow_function {
     tag "utils_nfcore_dkfz_rnaseq_pipeline"
 
     //
+    // inspectBam: STAR @PG header line, paired flag of the first record
+    //
+    test("inspectBam - STAR, paired-end") {
+        function "inspectBam"
+        when {
+            function {
+                """
+                input[0] = file("${projectDir}/tests/data/unit/star_aligned.bam", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.star == true },
+                { assert function.result.paired == true }
+            )
+        }
+    }
+
+    test("inspectBam - STAR, single-end") {
+        function "inspectBam"
+        when {
+            function {
+                """
+                input[0] = file("${projectDir}/tests/data/unit/star_aligned_se.bam", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.star == true },
+                { assert function.result.paired == false }
+            )
+        }
+    }
+
+    test("inspectBam - other aligner (bwa)") {
+        function "inspectBam"
+        when {
+            function {
+                """
+                input[0] = file("${projectDir}/tests/data/unit/bwa_aligned.bam", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.star == false },
+                { assert function.result.paired == true }
+            )
+        }
+    }
+
+    //
     // readLengthFromFastq: longest of the first 1000 reads (reads 1001+ are 300 bp)
     //
     test("readLengthFromFastq - samples the first 1000 reads") {

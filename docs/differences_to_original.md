@@ -61,7 +61,7 @@ RNAseqWorkflow switched the whole run with `useSingleEndProcessing=true`. This p
 
 ### 1.3 BAM input — Changed (technical) / Added
 
-nf-arriba accepted one BAM file and re-aligned it, reading it with `bin/bam_file_reader.sh` (`samtools collate`, singletons and invalid flags dropped, secondary/supplementary alignments removed, SAM tags removed). This pipeline accepts a `bam` column for every sample and every part of the pipeline, not only Arriba. BAMs are converted with `samtools collate | samtools fastq`, which also drops secondary and supplementary alignments and writes singletons to a separate file that is not used. Several BAMs per sample are allowed (one per row). RNAseqWorkflow had no BAM input.
+nf-arriba accepted one BAM file and re-aligned it, reading it with `bin/bam_file_reader.sh` (`samtools collate`, singletons and invalid flags dropped, secondary/supplementary alignments removed, SAM tags removed). This pipeline accepts a `bam` column for every sample. With `--bam_input aligned` (default) a BAM aligned with STAR is used as the alignment: the STAR run is skipped and the BAM is sorted and duplicate marked again; RSEM needs the `transcriptome_bam` column, and Qualimap and integrated Arriba are skipped for such samples (no unsorted / chimeric BAM). Any other BAM, and every BAM with `--bam_input realign`, is converted with `samtools collate | samtools fastq` (secondary and supplementary alignments dropped, singletons written to a separate file that is not used) and re-aligned, as nf-arriba did. From a STAR BAM, FASTQ is only made for FastQC, Salmon, Kallisto and standalone Arriba. Several BAMs per sample are allowed for re-alignment (one per row), one for a STAR BAM. RNAseqWorkflow had no BAM input.
 
 ## 2. Reference files
 
@@ -353,7 +353,7 @@ The exact versions of every run are in `pipeline_info/dkfz_rnaseq_software_mqc_v
 | RustQC | on | `--skip_tools rustqc` |
 | FastQC | on | `--skip_tools fastqc` |
 | MultiQC report | on | – |
-| BAM input for all samples | – | – |
+| BAM input for all samples: STAR BAMs used as the alignment, other BAMs re-aligned | `--bam_input aligned` | `--bam_input realign` |
 | Fusion-supporting alignments in integrated mode | on | – |
 | Automatic reference preparation | when files are missing | give the files |
 

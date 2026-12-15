@@ -187,4 +187,102 @@ nextflow_pipeline {
             )
         }
     }
+
+    test("stub - STAR BAM used as alignment (--bam_input aligned), other BAM re-aligned") {
+
+        when {
+            params {
+                def ss = new File("${outputDir}/samplesheet_aligned.csv")
+                ss.parentFile.mkdirs()
+                def unit = "${projectDir}/tests/data/unit"
+                ss.text = [
+                    "sample,lane,fastq_1,fastq_2,bam,transcriptome_bam,status,replica,library,platform_unit",
+                    "star_sample,L1,,,${unit}/star_aligned.bam,${unit}/star_aligned.bam,tumor,1,libS,FCS",
+                    "bwa_sample,L1,,,${unit}/bwa_aligned.bam,,tumor,1,libB,FCB"
+                ].join('\n') + '\n'
+                input       = ss.toString()
+                outdir      = "$outputDir"
+                skip_tools  = "kallisto"
+                arriba_mode = "standalone"
+            }
+        }
+
+        then {
+            def tasks = workflow.trace.tasks()*.name
+            assertAll(
+                { assert workflow.success },
+                // only the non-STAR BAM goes through the main STAR alignment
+                { assert tasks.count { n -> n.contains('STAR_WF:STAR_ALIGN') } == 1 },
+                { assert tasks.any { n -> n.contains('STAR_WF:STAR_ALIGN (bwa_sample') } },
+                // the STAR BAM is sorted and duplicate marked again
+                { assert tasks.any { n -> n.contains('SAMTOOLS_SORT_ALIGNED (star_sample') } },
+                { assert path("${params.outdir}/star_sample/tumor/1/star_alignment/star_sample_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam").exists() },
+                // FASTQ made from both BAMs: FastQC, Salmon and standalone Arriba are on
+                { assert tasks.count { n -> n.contains('SAMTOOLS_COLLATEFASTQ') } == 2 },
+                { assert tasks.any { n -> n.contains('SALMON_QUANT (star_sample') } },
+                { assert tasks.any { n -> n.contains('STAR_ARRIBA_WF:STAR_ALIGN (star_sample') } },
+                // RSEM on the given transcriptome BAM; Qualimap has no unsorted BAM for it
+                { assert tasks.any { n -> n.contains('RSEM_CALCULATEEXPRESSION (star_sample') } },
+                { assert !tasks.any { n -> n.contains('QUALIMAP_RNASEQ (star_sample') } },
+                { assert tasks.any { n -> n.contains('SUBREAD_FEATURECOUNTS (star_sample') } }
+            )
+        }
+    }
+
+    test("stub - STAR BAM without FASTQ tools: no conversion") {
+
+        when {
+            params {
+                def ss = new File("${outputDir}/samplesheet_aligned_only.csv")
+                ss.parentFile.mkdirs()
+                ss.text = [
+                    "sample,lane,fastq_1,fastq_2,bam,status,replica,library,platform_unit",
+                    "star_sample,L1,,,${projectDir}/tests/data/unit/star_aligned.bam,tumor,1,libS,FCS"
+                ].join('\n') + '\n'
+                input      = ss.toString()
+                outdir     = "$outputDir"
+                skip_tools = "fastqc,salmon,kallisto,arriba"
+            }
+        }
+
+        then {
+            def tasks = workflow.trace.tasks()*.name
+            assertAll(
+                { assert workflow.success },
+                { assert !tasks.any { n -> n.contains('SAMTOOLS_COLLATEFASTQ') } },
+                { assert !tasks.any { n -> n.contains('STAR_ALIGN') } },
+                // no transcriptome BAM given: no RSEM
+                { assert !tasks.any { n -> n.contains('RSEM_CALCULATEEXPRESSION') } },
+                { assert tasks.any { n -> n.contains('SUBREAD_FEATURECOUNTS (star_sample') } }
+            )
+        }
+    }
+
+    test("stub - --bam_input realign re-aligns a STAR BAM") {
+
+        when {
+            params {
+                def ss = new File("${outputDir}/samplesheet_realign.csv")
+                ss.parentFile.mkdirs()
+                ss.text = [
+                    "sample,lane,fastq_1,fastq_2,bam,status,replica,library,platform_unit",
+                    "star_sample,L1,,,${projectDir}/tests/data/unit/star_aligned.bam,tumor,1,libS,FCS"
+                ].join('\n') + '\n'
+                input      = ss.toString()
+                outdir     = "$outputDir"
+                skip_tools = "kallisto,arriba"
+                bam_input  = "realign"
+            }
+        }
+
+        then {
+            def tasks = workflow.trace.tasks()*.name
+            assertAll(
+                { assert workflow.success },
+                { assert tasks.any { n -> n.contains('SAMTOOLS_COLLATEFASTQ') } },
+                { assert tasks.any { n -> n.contains('STAR_WF:STAR_ALIGN (star_sample') } },
+                { assert !tasks.any { n -> n.contains('SAMTOOLS_SORT_ALIGNED') } }
+            )
+        }
+    }
 }

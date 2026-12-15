@@ -34,7 +34,14 @@
                 "format": "file-path",
                 "exists": true,
                 "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.bam$",
-                "errorMessage": "BAM file to re-align instead of FASTQ files: must have the extension '.bam' and cannot contain spaces"
+                "errorMessage": "BAM file instead of FASTQ files: must have the extension '.bam' and cannot contain spaces. A BAM aligned with STAR is used as the alignment; any other BAM is re-aligned"
+            },
+            "transcriptome_bam": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.bam$",
+                "errorMessage": "STAR transcriptome BAM (Aligned.toTranscriptome.out.bam) of a sample given as STAR BAM, for RSEM: must have the extension '.bam' and cannot contain spaces"
             },
             "status": {
                 "type": "string",
@@ -104,6 +111,11 @@
                 ]
             }
         ],
+        "dependentRequired": {
+            "transcriptome_bam": [
+                "bam"
+            ]
+        },
         "dependentSchemas": {
             "bam": {
                 "not": {

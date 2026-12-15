@@ -13,7 +13,7 @@ Initial release of nf/dkfz_rnaseq, created with the [nf-core](https://nf-co.re/)
 - `--sjdbOverhang` derived from the read length when the STAR index is built
 - `--arriba_mode integrated` (Arriba on the main + chimeric BAM, as the Roddy workflow) next to `standalone` (nf-arriba)
 - Samplesheet column `sophia_svs`: SOPHIA SVs passed to Arriba `-d`
-- Samplesheet column `bam`: re-alignment of BAM files (`BAM_TO_FASTQ`)
+- Samplesheet column `bam`: with `--bam_input aligned` (default) a STAR BAM is used as the alignment (sorted and duplicate marked again; optional `transcriptome_bam` column for RSEM), other BAMs are re-aligned (`BAM_TO_FASTQ`); `--bam_input realign` re-aligns every BAM
 - Chimeric BAM (`<id>_STAR.Chimeric.out_sorted_markdup.bam`) and md5 files are published, as in the Roddy workflow
 - `--kallisto_fragment_length`/`--kallisto_fragment_length_sd` to quantify single-end samples with Kallisto
 - `--adapters` presets with the adapter sets of the original workflow (`truseq` default); `--clip3pAdapterSeq_R1/_R2` for custom sequences

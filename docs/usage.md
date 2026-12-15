@@ -39,7 +39,8 @@ Single-end data: leave `fastq_2` empty. Runs of one sample must all be single-en
 | `lane`          | no       | Lane; read group `ID` is `<platform_unit>.<lane>`. |
 | `fastq_1`       | yes¹     | Gzipped FASTQ, read 1 (`.fastq.gz` / `.fq.gz`). |
 | `fastq_2`       | no       | Gzipped FASTQ, read 2. Empty for single-end data. |
-| `bam`           | yes¹     | BAM file to re-align instead of FASTQ files. It is converted back to FASTQ (`samtools collate \| samtools fastq`); single-/paired-end is detected from the reads. |
+| `bam`           | yes¹     | BAM file instead of FASTQ files, see [BAM input](#bam-input). Single-/paired-end is detected from the reads. |
+| `transcriptome_bam` | no   | Only with a STAR BAM in `bam` and `--bam_input aligned`: STAR's `Aligned.toTranscriptome.out.bam` of the same alignment, for RSEM. |
 | `sophia_svs`    | no       | SOPHIA structural variants of the matching WGS sample. Arriba uses them to annotate fusions with genomic support. |
 
 ¹ each row needs either `fastq_1` or `bam`, not both.
@@ -47,6 +48,23 @@ Single-end data: leave `fastq_2` empty. Runs of one sample must all be single-en
 Read groups are written like the original workflow: `ID:<platform_unit>.<lane> LB:<library> PL:<--seq_platform> SM:sample_<status>_<sample> PU:<platform_unit>` (plus `CN:<--seq_center>` if given).
 
 An [example samplesheet](../assets/samplesheet.csv) is provided with the pipeline.
+
+## BAM input
+
+What happens with the files of the `bam` column is set with `--bam_input`:
+
+| `--bam_input` | BAM aligned with STAR (`@PG` header line with `PN:STAR` or `ID:STAR`) | Any other BAM |
+| ------------- | ---------------------------------------------------------------------- | ------------- |
+| `aligned` (default) | used as the alignment: STAR is skipped, the BAM is sorted and duplicate marked again (`sambamba markdup`), then counted and QC'ed like a new alignment | converted to FASTQ and re-aligned |
+| `realign` | converted to FASTQ and re-aligned | converted to FASTQ and re-aligned |
+
+FASTQ is made from a STAR BAM (`samtools collate \| samtools fastq`) only if FastQC, Salmon, Kallisto or standalone Arriba is switched on, and only these tools get it. A STAR BAM cannot give everything a new STAR run gives:
+
+- RSEM needs STAR's transcriptome BAM: give it in the `transcriptome_bam` column, otherwise RSEM is skipped for the sample.
+- Qualimap needs STAR's unsorted BAM and is skipped for the sample.
+- Arriba in `integrated` mode needs STAR's chimeric BAM and is skipped for the sample (`standalone` mode re-aligns from the FASTQ).
+
+A sample can have only one STAR BAM (merge lanes first); FASTQ and BAM rows cannot be mixed in one sample. With `--skip_tools star`, STAR BAMs are not used.
 
 ## Reference files
 

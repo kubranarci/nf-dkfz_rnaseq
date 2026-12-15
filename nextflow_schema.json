@@ -112,6 +112,16 @@
                     "description": "Maximum proportion of mismatches for 3' adapter clipping of read 2.",
                     "fa_icon": "fas fa-percentage"
                 },
+                "bam_input": {
+                    "type": "string",
+                    "enum": [
+                        "aligned",
+                        "realign"
+                    ],
+                    "default": "aligned",
+                    "description": "BAM files in the samplesheet 'bam' column. aligned: a BAM aligned with STAR is used as the alignment (STAR is skipped; the BAM is sorted and duplicate marked again), any other BAM is re-aligned. realign: every BAM is converted to FASTQ and re-aligned.",
+                    "fa_icon": "fas fa-file-import"
+                },
                 "generate_star_index": {
                     "type": "boolean",
                     "description": "Generate STAR index from the provided FASTA and GTF files.",

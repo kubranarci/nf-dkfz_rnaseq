@@ -21,6 +21,7 @@ include { FEATURECOUNTS_WF as  FEATURECOUNTS_DEXSEQ } from '../subworkflows/loca
 include { PREPARE_GENOME            } from '../subworkflows/local/prepare_genome/main'
 include { BAM_TO_FASTQ              } from '../subworkflows/local/bam_to_fastq/main'
 include { isSkipped                 } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
+include { inspectBam                } from '../subworkflows/local/utils_nfcore_dkfz_rnaseq_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -35,14 +36,72 @@ workflow DKFZ_RNASEQ {
     main:
 
     //
-    // SUBWORKFLOW: samples given as BAM are converted back to FASTQ (re-alignment)
+    // Samples given as BAM (samplesheet column 'bam'):
+    //   --bam_input aligned (default)  a BAM aligned with STAR is used as the alignment: the STAR
+    //                                  alignment is skipped, the BAM is sorted and duplicate marked
+    //                                  again. Any other BAM is re-aligned.
+    //   --bam_input realign            every BAM is converted to FASTQ and re-aligned.
+    // FASTQ for FastQC, Salmon, Kallisto and standalone Arriba is made from a STAR BAM only if
+    // one of these tools runs.
     //
     ch_input_by_type = ch_input.branch { meta, _files ->
         bam: meta.from_bam
         fastq: true
     }
-    BAM_TO_FASTQ(ch_input_by_type.bam)
-    ch_samplesheet = ch_input_by_type.fastq.mix(BAM_TO_FASTQ.out.reads)
+
+    ch_bam_by_aligner = ch_input_by_type.bam
+        .map { meta, bams ->
+            if (params.bam_input == 'realign') {
+                if (meta.transcriptome_bam) {
+                    error("${meta.id}: 'transcriptome_bam' is only used with --bam_input aligned")
+                }
+                return [ meta + [ star_bam: false ], bams ]
+            }
+            def info = bams.collect { bam -> inspectBam(bam) }
+            def star = info.collect { i -> i.star }.unique()
+            if (star.size() > 1) {
+                error("${meta.id}: BAM files aligned with STAR and with other tools cannot be mixed in one sample")
+            }
+            if (!star[0]) {
+                if (meta.transcriptome_bam) {
+                    error("${meta.id}: 'transcriptome_bam' needs a BAM aligned with STAR in the 'bam' column")
+                }
+                log.warn "${meta.id}: BAM not aligned with STAR (no STAR @PG header line): it is re-aligned."
+                return [ meta + [ star_bam: false ], bams ]
+            }
+            if (bams.size() > 1) {
+                error("${meta.id}: give one (merged) STAR BAM per sample, found ${bams.size()}")
+            }
+            if (info[0].paired == null) {
+                error("${meta.id}: ${bams[0].name} contains no reads")
+            }
+            [ meta + [ star_bam: true, single_end: !info[0].paired ], bams ]
+        }
+        .branch { meta, _bams ->
+            star: meta.star_bam
+            other: true
+        }
+
+    def fastq_tools = !isSkipped('fastqc') || !isSkipped('salmon') || !isSkipped('kallisto') ||
+        (!isSkipped('arriba') && params.arriba_mode == 'standalone')
+    BAM_TO_FASTQ(
+        ch_bam_by_aligner.other.mix(fastq_tools ? ch_bam_by_aligner.star : channel.empty())
+    )
+    ch_converted = BAM_TO_FASTQ.out.reads.branch { meta, _reads ->
+        star: meta.star_bam
+        other: true
+    }
+
+    // aligned with STAR by this pipeline
+    ch_samplesheet = ch_input_by_type.fastq.mix(ch_converted.other)
+    // FastQC, Salmon, Kallisto, standalone Arriba: also the reads of the STAR BAMs
+    ch_fastq_reads = ch_samplesheet.mix(ch_converted.star)
+    // STAR BAMs used as the alignment, and their transcriptome BAMs (RSEM)
+    ch_star_bam = ch_bam_by_aligner.star
+        .map { meta, bams -> [ meta.findAll { k, _v -> k != 'transcriptome_bam' }, bams[0] ] }
+    ch_star_bam_transcriptome = ch_bam_by_aligner.star
+        .filter { meta, _bams -> meta.transcriptome_bam }
+        .map { meta, _bams -> [ meta.findAll { k, _v -> k != 'transcriptome_bam' }, file(meta.transcriptome_bam) ] }
 
     //
     // SUBWORKFLOW: resolve or derive all reference files
@@ -73,14 +132,14 @@ workflow DKFZ_RNASEQ {
         log.info "Skipping FastQC as requested with --skip_tools."
     } else {
         FASTQC (
-            ch_samplesheet
+            ch_fastq_reads
         )
         ch_multiqc_files = ch_multiqc_files.mix(FASTQC.out.html.map{ _meta, files -> files })
         ch_versions = ch_versions.mix(FASTQC.out.versions)
     }
     //
     // Without STAR only the FASTQ based tools run (FastQC, Salmon, Kallisto, standalone Arriba).
-    // Re-alignment of existing BAM files: give them in the samplesheet 'bam' column instead.
+    // STAR BAMs given in the samplesheet are not used then either.
     //
     def run_star = !isSkipped("star")
     ch_mkdup_bam      = channel.empty()
@@ -93,6 +152,7 @@ workflow DKFZ_RNASEQ {
     } else {
         STAR_WF (
             ch_samplesheet,
+            ch_star_bam,
             star_ch,
             fasta_ch,
             gtf_ch
@@ -102,8 +162,23 @@ workflow DKFZ_RNASEQ {
 
         ch_mkdup_bam       = STAR_WF.out.ch_star_sorted_mkdup_bam
         ch_unsorted_bam    = STAR_WF.out.ch_star_unsorted_bam
-        ch_transcript_bam  = STAR_WF.out.ch_star_transcripts
+        ch_transcript_bam  = STAR_WF.out.ch_star_transcripts.mix(ch_star_bam_transcriptome)
         ch_flagstat        = STAR_WF.out.flagstat
+
+        // what a STAR BAM given in the samplesheet cannot provide
+        ch_star_bam.subscribe { meta, _bam ->
+            if (!isSkipped('qc') && !isSkipped('qualimap')) {
+                log.warn "${meta.id}: Qualimap skipped: it needs STAR's unsorted BAM, which a given STAR BAM does not include."
+            }
+            if (!isSkipped('arriba') && params.arriba_mode == 'integrated') {
+                log.warn "${meta.id}: Arriba (integrated) skipped: it needs STAR's chimeric BAM, which a given STAR BAM does not include."
+            }
+        }
+        ch_bam_by_aligner.star.subscribe { meta, _bams ->
+            if (!isSkipped('rsem') && !meta.transcriptome_bam) {
+                log.warn "${meta.id}: RSEM skipped: give STAR's transcriptome BAM in the 'transcriptome_bam' column to run it."
+            }
+        }
     }
 
     if (!run_star) {
@@ -171,7 +246,7 @@ workflow DKFZ_RNASEQ {
 
         if (arriba_standalone) {
             STAR_ARRIBA_WF(
-                ch_samplesheet,
+                ch_fastq_reads,
                 PREPARE_GENOME.out.star_arriba_index,
                 arriba_gtf_ch,
                 use_viral
@@ -227,7 +302,7 @@ workflow DKFZ_RNASEQ {
     else
     {
         SALMON_WF(
-            ch_samplesheet,
+            ch_fastq_reads,
             fasta_ch,
             salmon_ch,
             transcriptome_ch,
@@ -246,7 +321,7 @@ workflow DKFZ_RNASEQ {
     else 
     {
         KALLISTO_WF(
-            ch_samplesheet,
+            ch_fastq_reads,
             gencode_exclude_ch,
             gencode_gtf_ch,
             kallisto_ch

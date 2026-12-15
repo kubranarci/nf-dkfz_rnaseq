@@ -83,13 +83,14 @@ workflow PIPELINE_INITIALISATION {
     //
     channel
         .fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
-        .map { meta, fastq_1, fastq_2, bam ->
+        .map { meta, fastq_1, fastq_2, bam, transcriptome_bam ->
             def group_key = "${meta.sample}_${meta.status}_rep${meta.replica}"
 
             def new_meta = meta + [id: group_key]
             if (bam) {
-                // re-alignment from BAM: converted to FASTQ in BAM_TO_FASTQ, layout detected there
-                return [ group_key, new_meta + [ from_bam: true, single_end: null ], [ bam ] ]
+                // BAM input: a STAR BAM is used as the alignment, any other BAM is re-aligned
+                // (see DKFZ_RNASEQ); layout detected from the reads
+                return [ group_key, new_meta + [ from_bam: true, single_end: null, transcriptome_bam: transcriptome_bam ?: null ], [ bam ] ]
             } else if (!fastq_2) {
                 return [ group_key, new_meta + [ from_bam: false, single_end:true ], [ fastq_1 ] ]
             } else {
@@ -192,6 +193,44 @@ def validateInputSamplesheet(grouped) {
     def sample_meta = metas[0].findAll { k, _v -> !(k in ['lane', 'library', 'platform_unit']) }
     return [ sample_meta + [ read_groups: read_groups, lanes: metas.size() ], fastqs ]
 }
+//
+// Header and first record of a BAM file: was it aligned with STAR (an @PG line with
+// PN:STAR or ID:STAR), and are the reads paired (flag 0x1 of the first record; null if
+// the BAM has no reads)? BGZF blocks are gzip members, read with GZIPInputStream.
+//
+def inspectBam(bam) {
+    def input = new DataInputStream(new BufferedInputStream(new java.util.zip.GZIPInputStream(bam.newInputStream())))
+    return input.withCloseable { stream ->
+        if (new String(stream.readNBytes(4), 'ISO-8859-1') != 'BAM\u0001') {
+            error("${bam.name} is not a BAM file")
+        }
+        def header = new String(stream.readNBytes(readIntLE(stream)), 'UTF-8')
+        def n_ref = readIntLE(stream)
+        (0..<n_ref).each { _i ->
+            stream.skipNBytes(readIntLE(stream))   // reference name
+            stream.skipNBytes(4)                   // reference length
+        }
+        def paired = null
+        try {
+            readIntLE(stream)                      // block_size
+            stream.skipNBytes(14)                  // refID (4), pos (4), l_read_name (1), mapq (1), bin (2), n_cigar_op (2)
+            def v = stream.readUnsignedShort()     // flag, little endian
+            def flag = ((v & 0xff) << 8) | (v >> 8)
+            paired = (flag & 0x1) != 0
+        } catch (EOFException _e) {
+            paired = null
+        }
+        def star = header.readLines().any { line ->
+            line.startsWith('@PG') && line.tokenize('\t').any { field -> field in [ 'PN:STAR', 'ID:STAR' ] }
+        }
+        [ star: star, paired: paired ]
+    }
+}
+
+def readIntLE(stream) {
+    return Integer.reverseBytes(stream.readInt())
+}
+
 //
 // Longest read among the first n reads of a (gzipped) FASTQ file
 //

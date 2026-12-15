@@ -45,7 +45,7 @@ PID001,L002,tumor_L002_R1.fastq.gz,tumor_L002_R2.fastq.gz,tumor,1,lib_tumor,HXXX
 PID001,L001,control_L001_R1.fastq.gz,control_L001_R2.fastq.gz,control,1,lib_control,HYYYYDSXX
 ```
 
-Optional columns: `bam` (re-align a BAM instead of FASTQ), `sophia_svs` (SOPHIA SVs for Arriba). See [usage](docs/usage.md) for all columns and options, and [differences to the original pipelines](docs/differences_to_original.md) for everything that behaves differently from the Roddy RNAseqWorkflow and nf-arriba.
+Optional columns: `bam` (BAM instead of FASTQ: a STAR BAM is used as the alignment, others are re-aligned; `--bam_input`), `transcriptome_bam` (STAR transcriptome BAM for RSEM), `sophia_svs` (SOPHIA SVs for Arriba). See [usage](docs/usage.md) for all columns and options, and [differences to the original pipelines](docs/differences_to_original.md) for everything that behaves differently from the Roddy RNAseqWorkflow and nf-arriba.
 
 Run the pipeline on the cluster:
 

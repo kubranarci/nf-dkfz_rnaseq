@@ -8,10 +8,13 @@
 //   - md5 checksums for both BAM files, sambamba flagstat for the main BAM
 // The unsorted BAM (Qualimap) and the transcriptome BAM (RSEM) are emitted but not published,
 // like the original cleanup step removed the intermediate STAR outputs.
+// BAMs aligned with STAR that are given in the samplesheet (--bam_input aligned) skip the
+// alignment: they are sorted and duplicate marked again like a new STAR alignment.
 //
 
 include { STAR_ALIGN                            } from '../../../modules/nf-core/star/align/main'
 include { SAMTOOLS_SORT as SAMTOOLS_SORT_CHIMERIC } from '../../../modules/nf-core/samtools/sort/main'
+include { SAMTOOLS_SORT as SAMTOOLS_SORT_ALIGNED  } from '../../../modules/nf-core/samtools/sort/main'
 include { SAMBAMBA_MARKDUP                      } from '../../../modules/nf-core/sambamba/markdup/main'
 include { SAMBAMBA_MARKDUP as SAMBAMBA_MARKDUP_CHIMERIC } from '../../../modules/nf-core/sambamba/markdup/main'
 include { SAMBAMBA_FLAGSTAT                     } from '../../../modules/nf-core/sambamba/flagstat/main'
@@ -20,6 +23,7 @@ include { MD5SUM                                } from '../../../modules/nf-core
 workflow STAR_WF {
     take:
     samplesheet     // channel: [ val(meta), reads ]
+    aligned_bams    // channel: [ val(meta), bam ]  STAR BAMs from the samplesheet (no alignment)
     star            // channel: [ val(meta), star_index ]  given or built by PREPARE_GENOME
     fasta           // channel: [ val(meta), fasta ]
     gtf             // channel: [ val(meta), gtf ]
@@ -45,8 +49,14 @@ workflow STAR_WF {
     //
     // Main alignment: mark duplicates on the coordinate-sorted BAM
     //
+    SAMTOOLS_SORT_ALIGNED(
+        aligned_bams,
+        fasta,
+        "bai"
+    )
+
     SAMBAMBA_MARKDUP(
-        STAR_ALIGN.out.bam_sorted_aligned
+        STAR_ALIGN.out.bam_sorted_aligned.mix(SAMTOOLS_SORT_ALIGNED.out.bam)
     )
     versions = versions.mix(SAMBAMBA_MARKDUP.out.versions)
     ch_mdup_bam = SAMBAMBA_MARKDUP.out.bam.join(SAMBAMBA_MARKDUP.out.bai)

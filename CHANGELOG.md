@@ -18,6 +18,7 @@ Initial release of nf/dkfz_rnaseq, created with the [nf-core](https://nf-co.re/)
 - `--kallisto_fragment_length`/`--kallisto_fragment_length_sd` to quantify single-end samples with Kallisto
 - `--adapters` presets with the adapter sets of the original workflow (`truseq` default); `--clip3pAdapterSeq_R1/_R2` for custom sequences
 - `--rnaseqc_gtf`
+- iGenomes is not used when `--fasta` or `--fai` is given: local references are never combined with iGenomes files
 - Tests: unit tests for the local modules (GTF_EXCLUDE, GTF_COLLAPSE, DEXSEQ_ANNOTATION, QC_JSON, KALLISTO_RESCALE, FKPM_CALCULATOR(_DEXSEQ), ARRIBA_SOPHIA_SVS) and the helper functions with fixtures in `tests/data/unit`; `tests/stub.nf.test` with six pipeline scenarios; assertion-based `tests/default.nf.test`; DKFZ cluster tests in `tests/cluster/` (`nf-test.cluster.config`, excluded from CI); profiles `test_cluster` and `test_cluster_arriba`
 - `docs/differences_to_original.md`: all differences to DKFZ-ODCF/RNAseqWorkflow and DKFZ-ODCF/nf-arriba; PR template checkbox to keep it current
 

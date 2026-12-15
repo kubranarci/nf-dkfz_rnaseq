@@ -162,9 +162,9 @@ All differences in behaviour and results are listed in [differences to the origi
 | Unit tests of local modules and functions (`modules/local/**/tests`, `subworkflows/local/**/tests`) | small fixtures in `tests/data/unit` | GitHub CI, laptop | `nf-test test modules/local subworkflows/local --profile +docker` |
 | Pipeline stub tests (`tests/stub.nf.test`): every scenario (both Arriba modes, SOPHIA SVs, BAM input, STAR skipped, single-end Kallisto, `--references given`) | nf-core test FASTQs, no tools run | GitHub CI, laptop | `nf-test test tests/stub.nf.test --profile +docker` |
 | Pipeline test (`tests/default.nf.test`), real tools | nf-core chr22 test data (`-profile test`) | GitHub CI, laptop | `nf-test test tests/default.nf.test --profile +docker` |
-| Cluster tests (`tests/cluster/`), real tools on ODCF GRCh38 references | `/omics` | DKFZ cluster only, never in CI | `nf-test test --config nf-test.cluster.config --profile +singularity` |
+| Cluster tests (`tests/cluster/`), real tools on ODCF GRCh38 references | nf-arriba test reads in `tests/data/arriba`, references under `/omics` | DKFZ cluster only, never in CI | `nf-test test --config nf-test.cluster.config --profile +singularity` |
 
-`nf-test.config` ignores `tests/cluster/`, so GitHub CI never picks up the cluster tests. Snapshots of the unit tests contain only data outputs (no tool versions), so they do not change when a container is updated.
+The profiles `test_cluster` and `test_cluster_arriba` read `assets/samplesheet_cluster.csv`, whose FASTQ paths are relative to the repository folder: start these profiles from there (`nextflow run . -profile test_cluster,singularity`). `nf-test.config` ignores `tests/cluster/`, so GitHub CI never picks up the cluster tests. Snapshots of the unit tests contain only data outputs (no tool versions), so they do not change when a container is updated.
 
 ## Running the pipeline
 

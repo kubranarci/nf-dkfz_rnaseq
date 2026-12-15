@@ -15,6 +15,12 @@ nextflow_pipeline {
 
         when {
             params {
+                // assets/samplesheet_cluster.csv with absolute paths: nf-test does not start
+                // Nextflow in the repository folder, against which its relative paths resolve
+                def ss = new File("${outputDir}/samplesheet_cluster.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("${projectDir}/assets/samplesheet_cluster.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
+                input       = ss.toString()
                 outdir      = "$outputDir"
                 skip_tools  = "salmon"
                 arriba_mode = "integrated"
@@ -55,6 +61,12 @@ nextflow_pipeline {
 
         when {
             params {
+                // assets/samplesheet_cluster.csv with absolute paths: nf-test does not start
+                // Nextflow in the repository folder, against which its relative paths resolve
+                def ss = new File("${outputDir}/samplesheet_cluster.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("${projectDir}/assets/samplesheet_cluster.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
+                input       = ss.toString()
                 outdir      = "$outputDir"
                 skip_tools  = "salmon,rsem,kallisto,dexseq,rustqc,qualimap"
                 arriba_mode = "standalone"

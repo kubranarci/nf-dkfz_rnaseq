@@ -69,13 +69,25 @@
                     "description": "STAR --sjdbOverhang for building the STAR index. Default: longest read length - 1, sampled from the FASTQ files. Ignored when --star is given (the value stored in the index is used).",
                     "fa_icon": "fas fa-ruler-horizontal"
                 },
-                "clip3pAdapterSeq_R1": {
-                    "type": [
-                        "string",
-                        "boolean"
+                "adapters": {
+                    "type": "string",
+                    "default": "truseq",
+                    "enum": [
+                        "truseq",
+                        "truseq_dname",
+                        "truseq_srna",
+                        "truseq_ribo",
+                        "nextera",
+                        "nextera_mp",
+                        "none"
                     ],
-                    "default": "AGATCGGAAGAGCACACGTCTGAACTCCAGTCA",
-                    "description": "3' adapter clipped from read 1 by STAR (default: TruSeq LT/HT). Set to false to disable clipping.",
+                    "description": "3' adapters clipped by STAR: truseq (TruSeq LT/HT, default as in the original workflow), truseq_dname (ScriptSeq, TruSeq DNA Methylation), truseq_srna (TruSeq Small RNA), truseq_ribo (TruSeq Ribo Profile), nextera (Nextera/XT/Enrichment, TruSight), nextera_mp (Nextera Mate Pair) or none. --clip3pAdapterSeq_R1/_R2 override it.",
+                    "fa_icon": "fas fa-cut"
+                },
+                "clip3pAdapterSeq_R1": {
+                    "type": "string",
+                    "pattern": "^[ACGTNacgtn]+$",
+                    "description": "Custom 3' adapter for read 1 (overrides --adapters).",
                     "fa_icon": "fas fa-cut"
                 },
                 "clip3pAdapterMMp_R1": {
@@ -87,12 +99,9 @@
                     "fa_icon": "fas fa-percentage"
                 },
                 "clip3pAdapterSeq_R2": {
-                    "type": [
-                        "string",
-                        "boolean"
-                    ],
-                    "default": "AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT",
-                    "description": "3' adapter clipped from read 2 by STAR (default: TruSeq LT/HT).",
+                    "type": "string",
+                    "pattern": "^[ACGTNacgtn]+$",
+                    "description": "Custom 3' adapter for read 2 (overrides --adapters; default: same as read 1).",
                     "fa_icon": "fas fa-cut"
                 },
                 "clip3pAdapterMMp_R2": {

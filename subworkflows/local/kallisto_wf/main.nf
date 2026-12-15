@@ -15,6 +15,7 @@ include { KALLISTO_RESCALE } from '../../../modules/local/kallisto_rescale/main'
 workflow KALLISTO_WF {
     take:
     reads               // channel: [ val(meta), reads ]
+    strandedness        // channel: [ id, strandedness ] used for the 'auto' run
     transcript_fasta    // channel: [ val(meta), fasta ]  used to build the index if none is given
     gencode_exclude_ch  // channel: [ val(meta), gtf ]
     annotation_gtf      // channel: [ val(meta), gtf ]
@@ -45,12 +46,26 @@ workflow KALLISTO_WF {
             log.warn "Kallisto skipped for single-end sample ${meta.id}: set --kallisto_fragment_length and --kallisto_fragment_length_sd to quantify it."
         }
 
-    ch_kallisto_scatter = ch_reads.paired_end
+    ch_kallisto_reads = ch_reads.paired_end
         .mix(ch_reads.single_end.filter { _meta, _reads -> has_fragment_length })
-        .flatMap { meta, fastqs ->
-            modes.collect { mode ->
-                [ meta + [ id: "${meta.id}_${mode}", sample_id: meta.id, strandedness: mode, kallisto_mode: mode ], fastqs ]
-            }
+
+    // 'auto': the sample's (inferred or samplesheet) strandedness. Duplicates with an
+    // explicitly requested mode are dropped.
+    def explicit_modes = modes - [ 'auto' ]
+    ch_auto_reads = channel.empty()
+    if ('auto' in modes) {
+        ch_auto_reads = ch_kallisto_reads
+            .map { meta, fastqs -> [ meta.id, meta, fastqs ] }
+            .join(strandedness)
+            .filter { _id, _meta, _fastqs, mode -> !(mode in explicit_modes) }
+            .map { _id, meta, fastqs, mode -> [ meta, fastqs, mode ] }
+    }
+
+    ch_kallisto_scatter = ch_kallisto_reads
+        .flatMap { meta, fastqs -> explicit_modes.collect { mode -> [ meta, fastqs, mode ] } }
+        .mix(ch_auto_reads)
+        .map { meta, fastqs, mode ->
+            [ meta + [ id: "${meta.id}_${mode}", sample_id: meta.id, strandedness: mode, kallisto_mode: mode ], fastqs ]
         }
 
     KALLISTO_QUANT(

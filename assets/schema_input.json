@@ -75,6 +75,20 @@
                 "meta": [
                     "sophia_svs"
                 ]
+            },
+            "strandedness": {
+                "type": "string",
+                "enum": [
+                    "auto",
+                    "unstranded",
+                    "forward",
+                    "reverse"
+                ],
+                "default": "auto",
+                "errorMessage": "Strandedness must be one of auto, unstranded, forward, reverse (forward: read 1 on the transcript strand; reverse: read 2, e.g. TruSeq stranded)",
+                "meta": [
+                    "strandedness_samplesheet"
+                ]
             }
         },
         "required": [

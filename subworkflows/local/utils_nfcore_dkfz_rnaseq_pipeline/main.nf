@@ -185,6 +185,63 @@ def validateInputSamplesheet(grouped) {
     return [ sample_meta + [ read_groups: read_groups, lanes: metas.size() ], fastqs ]
 }
 //
+// Library strandedness from STAR's ReadsPerGene.out.tab (--quantMode GeneCounts).
+// Column 3 counts reads whose first read is on the gene strand (htseq-count -s yes),
+// column 4 the reverse (htseq-count -s reverse). Thresholds as in nf-core/rnaseq.
+//
+def inferStrandednessFromStar(reads_per_gene, stranded_threshold, unstranded_threshold) {
+    long forward = 0
+    long reverse = 0
+    reads_per_gene.eachLine { line ->
+        if (!line.startsWith('N_')) {
+            def fields = line.tokenize('\t')
+            if (fields.size() >= 4) {
+                forward += fields[2] as long
+                reverse += fields[3] as long
+            }
+        }
+    }
+    def total = forward + reverse
+    def fwd = total ? (forward / total) as double : 0.5d
+    def rev = total ? (reverse / total) as double : 0.5d
+    def strandedness = 'undetermined'
+    if (fwd >= stranded_threshold) {
+        strandedness = 'forward'
+    } else if (rev >= stranded_threshold) {
+        strandedness = 'reverse'
+    } else if (Math.abs(fwd - rev) <= unstranded_threshold) {
+        strandedness = 'unstranded'
+    }
+    return [ strandedness: strandedness, forward_fraction: Math.round(fwd * 10000) / 10000.0, reverse_fraction: Math.round(rev * 10000) / 10000.0, assigned_reads: total ]
+}
+
+//
+// Set meta.strandedness on a [ meta, ... ] channel from a [ id, strandedness ] channel
+//
+def withStrandedness(ch_input, ch_strandedness) {
+    return ch_input
+        .map { row -> [ row[0].id, row ] }
+        .join(ch_strandedness)
+        .map { _id, row, strandedness -> [ row[0] + [ strandedness: strandedness ] ] + (row.size() > 1 ? row[1..-1] : []) }
+}
+
+//
+// Longest read among the first n reads of a (gzipped) FASTQ file
+//
+def readLengthFromFastq(fastq) {
+    def n_reads = 1000
+    def input = fastq.newInputStream()
+    if (fastq.name.endsWith('.gz')) {
+        input = new java.util.zip.GZIPInputStream(input)
+    }
+    def lines = new BufferedReader(new InputStreamReader(input)).withCloseable { reader ->
+        reader.lines().limit(4 * n_reads).toList()
+    }
+    def lengths = lines.withIndex().findAll { _line, idx -> idx % 4 == 1 }.collect { line, _idx -> line.trim().length() }
+    return lengths ? lengths.max() : 0
+}
+
+//
 // True if a tool was switched off with --skip_tools (comma separated, exact names)
 //
 def isSkipped(String tool) {

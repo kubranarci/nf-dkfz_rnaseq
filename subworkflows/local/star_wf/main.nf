@@ -17,6 +17,7 @@ include { SAMBAMBA_MARKDUP                      } from '../../../modules/nf-core
 include { SAMBAMBA_MARKDUP as SAMBAMBA_MARKDUP_CHIMERIC } from '../../../modules/nf-core/sambamba/markdup/main'
 include { SAMBAMBA_FLAGSTAT                     } from '../../../modules/nf-core/sambamba/flagstat/main'
 include { MD5SUM                                } from '../../../modules/nf-core/md5sum/main'
+include { readLengthFromFastq                   } from '../utils_nfcore_dkfz_rnaseq_pipeline'
 
 workflow STAR_WF {
     take:
@@ -33,8 +34,21 @@ workflow STAR_WF {
     // A STAR index is tied to the STAR version that built it (indices from iGenomes are
     // older than STAR 2.7.10): build one from --fasta/--gtf unless an index is given.
     if (!params.star || params.generate_star_index) {
+        // --sjdbOverhang: given value, or (longest read - 1) sampled from the first reads of every sample
+        if (params.sjdbOverhang) {
+            ch_sjdb_overhang = channel.value(params.sjdbOverhang as int)
+        } else {
+            ch_sjdb_overhang = samplesheet
+                .map { _meta, reads -> readLengthFromFastq([ reads ].flatten()[0]) }
+                .max()
+                .map { read_length ->
+                    def overhang = Math.max(read_length - 1, 1)
+                    log.info "STAR index: --sjdbOverhang ${overhang} (longest sampled read: ${read_length} bp)"
+                    overhang
+                }
+        }
         STAR_GENOMEGENERATE (
-            fasta,
+            fasta.combine(ch_sjdb_overhang).map { meta, fa, overhang -> [ meta + [ sjdb_overhang: overhang ], fa ] },
             gtf
         )
         star = STAR_GENOMEGENERATE.out.index.collect()
@@ -101,6 +115,7 @@ workflow STAR_WF {
     ch_star_transcripts      = STAR_ALIGN.out.bam_transcript // channel: [ val(meta), bam ]
     chimera_sam              = STAR_ALIGN.out.sam           // channel: [ val(meta), sam ]
     chimeric_junction        = STAR_ALIGN.out.chimeric_junction // channel: [ val(meta), junction ]
+    reads_per_gene           = STAR_ALIGN.out.read_per_gene_tab // channel: [ val(meta), tab ] (--quantMode GeneCounts)
     flagstat                 = SAMBAMBA_FLAGSTAT.out.stats  // channel: [ val(meta), txt ]
     index                    = star                         // channel: [ val(meta), index ]
 }

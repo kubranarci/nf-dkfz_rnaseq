@@ -102,4 +102,5 @@ workflow STAR_WF {
     chimera_sam              = STAR_ALIGN.out.sam           // channel: [ val(meta), sam ]
     chimeric_junction        = STAR_ALIGN.out.chimeric_junction // channel: [ val(meta), junction ]
     flagstat                 = SAMBAMBA_FLAGSTAT.out.stats  // channel: [ val(meta), txt ]
+    index                    = star                         // channel: [ val(meta), index ]
 }

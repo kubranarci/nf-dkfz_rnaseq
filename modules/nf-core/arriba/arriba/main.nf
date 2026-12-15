@@ -8,12 +8,13 @@ process ARRIBA_ARRIBA {
         'community.wave.seqera.io/library/arriba_wget:a3e48cf793a0b654' }"
 
     input:
-    tuple val(meta),  path(bam), path(bai), path(chimers)
+    // chimers: STAR Chimeric.out.sam/BAM (--chimOutType SeparateSAMold), [] for WithinBAM
+    // structural_variants: per-sample WGS SVs for -d (e.g. converted SOPHIA calls) or []
+    tuple val(meta),  path(bam), path(bai), path(chimers), path(structural_variants)
     tuple val(meta2), path(fasta)
     tuple val(meta3), path(gtf)
     path(blacklist)
     path(known_fusions)
-    path(cytobands)
     path(protein_domains)
 
     output:
@@ -29,8 +30,9 @@ process ARRIBA_ARRIBA {
     def prefix = task.ext.prefix ?: "${meta.id}"
 
     def blacklist_arg       = blacklist       ? "-b ${blacklist}"       : "-f blacklist"
-    def known_fusions_arg   = known_fusions   ? "-k ${known_fusions}"   : ""
-    def cytobands_arg       = cytobands       ? "-d ${cytobands}"       : ""
+    // known fusions improve sensitivity (-k) and tag known fusions in the output (-t), as in nf-arriba
+    def known_fusions_arg   = known_fusions   ? "-k ${known_fusions} -t ${known_fusions}" : ""
+    def sv_arg              = structural_variants ? "-d ${structural_variants}" : ""
     def protein_domains_arg = protein_domains ? "-p ${protein_domains}" : ""
     def chimers_arg         = chimers         ? "-c ${chimers}"         : "" //chimers can be withinbam 
 
@@ -44,7 +46,7 @@ process ARRIBA_ARRIBA {
         -O ${prefix}.fusions.discarded.tsv \\
         ${blacklist_arg} \\
         ${known_fusions_arg} \\
-        ${cytobands_arg} \\
+        ${sv_arg} \\
         ${protein_domains_arg} \\
         ${args}
 

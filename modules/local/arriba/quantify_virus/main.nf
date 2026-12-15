@@ -9,6 +9,7 @@ process ARRIBA_QUANTIFY_VIRUS {
 
     input:
     tuple val(meta),  path(bam), path(bai)
+    val viral_contigs   // regular expression matching viral contig names
 
     output:
     tuple val(meta), path("*.tsv")          , emit: virus_expression
@@ -22,7 +23,7 @@ process ARRIBA_QUANTIFY_VIRUS {
     def prefix = task.ext.prefix ?: "${meta.id}"
 
     """
-    export VIRAL_CONTIGS='${params.viral_contigs}'
+    export VIRAL_CONTIGS='${viral_contigs}'
 
     HAS_VIRUS=\$(samtools idxstats ${bam} | awk -v vc="\$VIRAL_CONTIGS" '\$3>0 && match(\$1,vc) {print \$1}' | head -n 1)
 

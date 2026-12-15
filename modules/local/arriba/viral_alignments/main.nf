@@ -9,6 +9,7 @@ process ARRIBA_VIRAL_ALIGNMENTS {
 
     input:
     tuple val(meta), path(bam), path(bai)
+    val viral_contigs   // regular expression matching viral contig names
 
     output:
     tuple val(meta), path("*_virus_alignments.bam"), path("*_virus_alignments.bam.bai"), emit: viral_bam
@@ -18,7 +19,7 @@ process ARRIBA_VIRAL_ALIGNMENTS {
     def prefix = task.ext.prefix ?: "${meta.id}"
 
     """
-    export VIRAL_CONTIGS='${params.viral_contigs}'
+    export VIRAL_CONTIGS='${viral_contigs}'
 
     # Pre check to see if any viral reads exist
     HAS_VIRUS=\$(samtools idxstats ${bam} | awk -v vc="\$VIRAL_CONTIGS" '\$3>0 && match(\$1,vc) {print \$1}' | head -n 1)
@@ -33,6 +34,17 @@ process ARRIBA_VIRAL_ALIGNMENTS {
         awk -v OFS='\\t' -v contigs="\$VIRAL_CONTIGS" '\$3 > 0 && match(\$1, contigs) {print \$1, 0, \$2}' | \\
         samtools view -F 2048 -M -L /dev/stdin -O "BAM,level=9" --write-index -o ${prefix}_virus_alignments.bam##idx##${prefix}_virus_alignments.bam.bai ${bam}
     fi
+
+    cat <<-END_VERSIONS > versions.yml
+    "${task.process}":
+        samtools: \$(echo \$(samtools --version 2>&1) | sed 's/^.*samtools //; s/Using.*\$//')
+    END_VERSIONS
+    """
+
+    stub:
+    def prefix = task.ext.prefix ?: "${meta.id}"
+    """
+    touch ${prefix}_virus_alignments.bam ${prefix}_virus_alignments.bam.bai
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

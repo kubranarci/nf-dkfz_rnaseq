@@ -269,12 +269,22 @@
             "fa_icon": "fas fa-random",
             "description": "Gene fusion detection with Arriba (nf-arriba style alignment with viral contigs).",
             "properties": {
+                "arriba_mode": {
+                    "type": "string",
+                    "default": "standalone",
+                    "enum": [
+                        "standalone",
+                        "integrated"
+                    ],
+                    "description": "standalone: separate Arriba-optimised STAR alignment with viral detection (DKFZ-ODCF/nf-arriba). integrated: Arriba on the main STAR alignment and its chimeric BAM (DKFZ-ODCF/RNAseqWorkflow), no extra alignment.",
+                    "fa_icon": "fas fa-random"
+                },
                 "star_arriba_index": {
                     "type": "string",
                     "format": "path",
                     "exists": true,
                     "fa_icon": "fas fa-bezier-curve",
-                    "description": "Path to directory or tar.gz archive for pre-built STAR index build for arriba. This index should be integrated with viral genome. Will be build if not exist, provide refseq_viral_genome "
+                    "description": "STAR index for the standalone Arriba alignment. Built from --fasta_with_virus if not given (or the main STAR index is reused when --viral_contigs is empty)."
                 },
                 "fasta_with_virus": {
                     "type": "string",
@@ -282,8 +292,8 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.fn?a(sta)?$",
-                    "description": "Path to FASTA genome file.",
-                    "help_text": "This parameter is *mandatory* if `ignore_viruses` list viruses, AND  `refseq_viral_genome` is not specified. If `ignore_viruses` is false, `fasta_with_virus` and `refseq_viral_genome` can be ignored ",
+                    "description": "Genome + viral genomes FASTA matching --star_arriba_index. Built from --fasta and the viral genomes if not given.",
+                    "help_text": "Only used with --arriba_mode standalone and viral contigs (--viral_contigs not empty).",
                     "fa_icon": "far fa-file-code"
                 },
                 "arriba_gtf": {
@@ -292,7 +302,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.gtf(\\.gz)?$",
-                    "description": "Path to ARRIBA Genecode GTF annotation file.",
+                    "description": "GTF used by Arriba and the fusion plots. Defaults to the GENCODE GTF (--gencode_gtf / --gtf).",
                     "fa_icon": "far fa-file-code"
                 },
                 "refseq_viral_genome": {
@@ -301,7 +311,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$",
-                    "description": "Path to REFSEQ VIRAL FASTA genome file.",
+                    "description": "RefSeq viral genomes FASTA (standalone mode). Downloaded from the Arriba release if neither this nor --fasta_with_virus is given.",
                     "help_text": "This parameter is *mandatory* if `--star_arriba_index` or '--fasta_with_virus' is not specified. If you don't have a star_arriba_index or fasta_with_virus available this will be generated for you automatically.",
                     "fa_icon": "far fa-file-code"
                 },
@@ -311,7 +321,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.tsv(\\.gz)?$",
-                    "description": "Path to tsv file. Blacklist to remove recurrent false positive fusion calls in arriba",
+                    "description": "Arriba blacklist. Downloaded from the Arriba release for --genome if not given.",
                     "fa_icon": "far fa-file-code"
                 },
                 "arriba_known_fusions": {
@@ -320,7 +330,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.tsv(\\.gz)?$",
-                    "description": "Path to tsv file. file with known fusions for improved sensitivity in arriba",
+                    "description": "Arriba known fusions (used for -k and -t). Downloaded for --genome if not given.",
                     "fa_icon": "far fa-file-code"
                 },
                 "arriba_protein_domains": {
@@ -329,7 +339,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.gff3$",
-                    "description": "Protein domains in GFF3 format to annotate domains retained in fusions in arriba.",
+                    "description": "Arriba protein domains (GFF3). Downloaded for --genome if not given.",
                     "fa_icon": "far fa-file-code"
                 },
                 "arriba_cytobands": {
@@ -338,19 +348,25 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.tsv$",
-                    "description": "Path to tsv file. file with cytobands to draw ideograms in fusion plotsin arriba",
+                    "description": "Arriba cytobands, used for the fusion plots. Downloaded for --genome if not given.",
                     "fa_icon": "far fa-file-code"
                 },
                 "viral_contigs": {
-                    "type": "string",
+                    "type": [
+                        "string",
+                        "boolean"
+                    ],
                     "default": "^[AN]C_",
-                    "description": "Regular expression matching the names of viral contigs in the reference.",
+                    "description": "Regular expression matching the names of viral contigs (standalone mode). Set to false to align without viral genomes (the main STAR index is then reused).",
                     "fa_icon": "fas fa-virus"
                 },
                 "ignore_viruses": {
-                    "type": "string",
+                    "type": [
+                        "string",
+                        "boolean"
+                    ],
                     "default": "Coliphage",
-                    "description": "Regular expression of viral contigs to remove from the results (e.g. PhiX/Coliphage). Set to an empty string to disable the viral branch.",
+                    "description": "Regular expression of viral contigs whose alignments are removed before fusion calling (e.g. PhiX/Coliphage spike-ins). Set to false to keep all.",
                     "fa_icon": "fas fa-virus-slash"
                 }
             }

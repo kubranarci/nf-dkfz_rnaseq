@@ -13,6 +13,7 @@ include { STAR_WF                } from '../subworkflows/local/star_wf/main'
 include { STAR_ARRIBA_WF         } from '../subworkflows/local/star_arriba_wf/main'
 include { KALLISTO_WF            } from '../subworkflows/local/kallisto_wf/main'
 include { ARRIBA_WF              } from '../subworkflows/local/arriba_wf/main'
+include { ARRIBA_REFERENCES      } from '../subworkflows/local/arriba_references/main'
 include { QC_WF                  } from '../subworkflows/local/qc_wf/main'
 include { RSEM_WF                } from '../subworkflows/local/rsem_wf/main'
 include { SALMON_WF              } from '../subworkflows/local/salmon_wf/main'
@@ -52,15 +53,10 @@ workflow DKFZ_RNASEQ {
     salmon_ch               = params.salmon_index  ? channel.fromPath(params.salmon_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
     fingerprinting_sites_ch = params.fingerprinting_sites ? channel.fromPath(params.fingerprinting_sites, checkIfExists: true).collect() : channel.empty()
 
-    // arriba reference channels
-    fasta_with_virus_ch     = params.fasta_with_virus      ? channel.fromPath(params.fasta_with_virus, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    star_arriba_index_ch    = params.star_arriba_index     ? channel.fromPath(params.star_arriba_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    arriba_gtf_ch           = params.arriba_gtf            ? channel.fromPath(params.arriba_gtf, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
-    viral_ch                = params.refseq_viral_genome   ? channel.fromPath(params.refseq_viral_genome, checkIfExists: true).collect() : channel.empty()
-    knownfusions_ch         = params.arriba_known_fusions          ? channel.fromPath(params.arriba_known_fusions, checkIfExists: true).collect() : channel.empty()
-    blacklist_ch            = params.arriba_blacklist             ? channel.fromPath(params.arriba_blacklist, checkIfExists: true).collect() : channel.empty()
-    protein_domains_ch      = params.arriba_protein_domains        ? channel.fromPath(params.arriba_protein_domains, checkIfExists: true).collect() : channel.empty()
-    cytobands_ch            = params.arriba_cytobands             ? channel.fromPath(params.arriba_cytobands, checkIfExists: true).collect() : channel.empty()
+    // arriba reference channels (database files are resolved in ARRIBA_REFERENCES)
+    star_arriba_index_ch    = params.star_arriba_index ? channel.fromPath(params.star_arriba_index, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
+    fasta_with_virus_ch     = params.fasta_with_virus  ? channel.fromPath(params.fasta_with_virus, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : channel.empty()
+    arriba_gtf_ch           = params.arriba_gtf        ? channel.fromPath(params.arriba_gtf, checkIfExists: true).map { file -> tuple([id: file.getSimpleName()], file) }.collect() : gencode_gtf_ch
 
     ch_versions = channel.empty()
     ch_multiqc_files = channel.empty()
@@ -139,41 +135,53 @@ workflow DKFZ_RNASEQ {
 
 
     if (isSkipped("arriba")){
-        log.warn "Skipping Arriba as requested with --skip_tools. Downstream steps that depend on Arriba output will likely fail, so use with caution."
+        log.info "Skipping Arriba as requested with --skip_tools."
     }
     else
     {
-        if (!params.ignore_viruses){
-            star_arriba_index_ch = star_ch
-        }
-        STAR_ARRIBA_WF(
-            ch_samplesheet,
-            star_arriba_index_ch,
-            fasta_ch,
-            fai_ch,
-            fasta_with_virus_ch,
-            arriba_gtf_ch,
-            viral_ch,
-            blacklist_ch,
-            knownfusions_ch,
-            cytobands_ch,
-            protein_domains_ch
+        def arriba_standalone = params.arriba_mode == 'standalone'
+        // --viral_contigs false (or an empty value) switches viral detection off
+        def use_viral         = arriba_standalone && params.viral_contigs instanceof CharSequence && params.viral_contigs.toString().trim()
+
+        ARRIBA_REFERENCES(
+            use_viral && !params.fasta_with_virus
         )
-        star_arriba_index_ch = STAR_ARRIBA_WF.out.arriba  
-        fasta_with_virus_ch = STAR_ARRIBA_WF.out.fasta_with_virus
+
+        if (arriba_standalone) {
+            STAR_ARRIBA_WF(
+                ch_samplesheet,
+                star_arriba_index_ch,
+                STAR_WF.out.index,
+                fasta_ch,
+                fasta_with_virus_ch,
+                ARRIBA_REFERENCES.out.viral_fasta,
+                arriba_gtf_ch,
+                use_viral
+            )
+            ch_versions      = ch_versions.mix(STAR_ARRIBA_WF.out.versions)
+            ch_multiqc_files = ch_multiqc_files.mix(STAR_ARRIBA_WF.out.multiqc_files.map{ _meta, files -> files })
+            ch_arriba_alignments = STAR_ARRIBA_WF.out.bam
+            ch_arriba_fasta      = STAR_ARRIBA_WF.out.fasta_with_virus
+        } else {
+            // RNAseqWorkflow style: main duplicate-marked BAM + chimeric BAM
+            ch_arriba_alignments = STAR_WF.out.ch_star_sorted_mkdup_bam
+                .join(STAR_WF.out.ch_chimeric_mkdup_bam)
+                .map { meta, bam, bai, chimeric_bam, _chimeric_bai -> [ meta, bam, bai, chimeric_bam ] }
+            ch_arriba_fasta      = fasta_ch
+        }
 
         ARRIBA_WF(
-            STAR_ARRIBA_WF.out.ch_out_bam,
-            fasta_with_virus_ch,
+            ch_arriba_alignments,
+            ch_arriba_fasta,
             arriba_gtf_ch,
-            STAR_ARRIBA_WF.out.blacklist,
-            STAR_ARRIBA_WF.out.known_fusions,
-            STAR_ARRIBA_WF.out.cytobands,
-            STAR_ARRIBA_WF.out.protein_domains
+            ARRIBA_REFERENCES.out.blacklist,
+            ARRIBA_REFERENCES.out.known_fusions,
+            ARRIBA_REFERENCES.out.cytobands,
+            ARRIBA_REFERENCES.out.protein_domains,
+            params.arriba_mode,
+            use_viral
         )
         ch_versions = ch_versions.mix(ARRIBA_WF.out.versions)
-        ch_multiqc_files = ch_multiqc_files.mix(ARRIBA_WF.out.multiqc_files.map{ _meta, files -> files })
-
     }
 
     if (isSkipped("rsem")){

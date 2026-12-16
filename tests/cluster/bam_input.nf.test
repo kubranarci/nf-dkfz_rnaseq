@@ -1,0 +1,49 @@
+//
+// DKFZ cluster test: BAM input on real-sized data. The GM12878 STAR BAM is copied once from a
+// test_cluster run next to the GM12878 FASTQs:
+//   nextflow run . -profile test_cluster,singularity --outdir results_cluster
+//   cp results_cluster/GM12878/control/1/star_alignment/GM12878_control_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam \
+//      /omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657/GM12878_control_rep1_STAR.bam
+// Run on the cluster:
+//   nf-test test --config nf-test.cluster.config --profile +singularity
+//
+nextflow_pipeline {
+
+    name "Test pipeline on the DKFZ cluster: BAM input"
+    script "../../main.nf"
+    tag "cluster"
+    tag "bam_input"
+
+    test("test_cluster: GM12878 STAR BAM as input (--bam_input aligned)") {
+
+        when {
+            params {
+                input      = "${projectDir}/tests/cluster/samplesheet_bam_input.csv"
+                outdir     = "$outputDir"
+                bam_input  = "aligned"
+                skip_tools = "kallisto,salmon,arriba,fastqc"
+            }
+        }
+
+        then {
+            def tasks  = workflow.trace.tasks()*.name
+            def sample = "${params.outdir}/GM12878_BAM/control/1"
+            def fpkm   = path("${sample}/featurecounts/plain/GM12878_BAM_control_rep1.fpkm_tpm.featureCounts.tsv").readLines()
+            def header = fpkm[0].split('\t') as List
+            def sum = { String col -> def i = header.indexOf(col); fpkm.drop(1).sum { line -> (line.split('\t')[i] as long) } }
+            assertAll(
+                { assert workflow.success },
+                // the given STAR BAM is the alignment: no STAR run, no FASTQ made (FASTQ tools are off)
+                { assert !tasks.any { n -> n.contains('STAR_ALIGN') } },
+                { assert !tasks.any { n -> n.contains('SAMTOOLS_COLLATEFASTQ') } },
+                { assert tasks.any { n -> n.contains('SAMTOOLS_SORT_ALIGNED') } },
+                { assert path("${sample}/star_alignment/GM12878_BAM_control_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam").exists() },
+                // the library is reverse stranded: as in the FASTQ run, most reads count in the reverse setting
+                { assert sum('num_reads_reverse_stranded') > 10 * sum('num_reads_stranded') },
+                { assert path("${sample}/qc/GM12878_BAM_control_rep1_qualitycontrol.json").exists() },
+                // no transcriptome BAM given and RSEM off: no RSEM
+                { assert !tasks.any { n -> n.contains('RSEM') } }
+            )
+        }
+    }
+}

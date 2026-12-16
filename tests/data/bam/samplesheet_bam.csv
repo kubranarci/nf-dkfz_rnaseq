@@ -1,0 +1,2 @@
+sample,lane,fastq_1,fastq_2,bam,status,replica,library,platform_unit
+bam_sample,L1,,,tests/data/bam/test_paired_tumor_rep1_STAR.bam,tumor,1,lib_bam,pu_bam

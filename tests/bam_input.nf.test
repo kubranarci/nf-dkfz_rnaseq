@@ -1,0 +1,49 @@
+//
+// BAM input with real tools on the small nf-core test data (-profile test). Runs in GitHub CI.
+// tests/data/bam/test_paired_tumor_rep1_STAR.bam is a STAR BAM of this pipeline (see tests/data/bam/README.md):
+// with --bam_input aligned it is used as the alignment, STAR is not run.
+//
+nextflow_pipeline {
+
+    name "Test pipeline: BAM input"
+    script "../main.nf"
+    tag "pipeline"
+    tag "bam_input"
+
+    test("-profile test, STAR BAM as input (--bam_input aligned)") {
+
+        when {
+            params {
+                // tests/data/bam/samplesheet_bam.csv with absolute paths: nf-test does not start
+                // Nextflow in the repository folder, against which its relative paths resolve
+                def ss = new File("${outputDir}/samplesheet_bam.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("${projectDir}/tests/data/bam/samplesheet_bam.csv").text.replace('tests/data/bam/', "${projectDir}/tests/data/bam/")
+                input     = ss.toString()
+                outdir    = "$outputDir"
+                bam_input = "aligned"
+            }
+        }
+
+        then {
+            def tasks  = workflow.trace.tasks()*.name
+            def sample = "${params.outdir}/bam_sample/tumor/1"
+            def fpkm   = path("${sample}/featurecounts/plain/bam_sample_tumor_rep1.fpkm_tpm.featureCounts.tsv").readLines()
+            def header = fpkm[0].split('\t') as List
+            def counted = fpkm.drop(1).sum { line -> (line.split('\t')[header.indexOf('num_reads_unstranded')] as long) }
+            assertAll(
+                { assert workflow.success },
+                // the given STAR BAM is the alignment: no STAR run, sorted and duplicate marked again
+                { assert !tasks.any { n -> n.contains('STAR_WF:STAR_ALIGN') } },
+                { assert tasks.any { n -> n.contains('SAMTOOLS_SORT_ALIGNED') } },
+                { assert path("${sample}/star_alignment/bam_sample_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam").exists() },
+                // FastQC and Salmon are on in -profile test: they get reads converted from the BAM
+                { assert tasks.any { n -> n.contains('SAMTOOLS_COLLATEFASTQ') } },
+                { assert tasks.any { n -> n.contains('SALMON_QUANT') } },
+                // counting and QC on the given alignment
+                { assert counted > 0 },
+                { assert path("${sample}/qc/bam_sample_tumor_rep1_qualitycontrol.json").exists() }
+            )
+        }
+    }
+}

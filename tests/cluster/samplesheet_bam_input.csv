@@ -1,0 +1,2 @@
+sample,lane,fastq_1,fastq_2,bam,status,replica,library,platform_unit
+GM12878_BAM,L1,,,/omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657/GM12878_control_rep1_STAR.bam,control,1,ENCLB038ZZZ,SRR3192657

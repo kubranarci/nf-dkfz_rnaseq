@@ -66,8 +66,8 @@ nextflow_pipeline {
                 ss.text = new File("${projectDir}/assets/samplesheet_cluster_arriba.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
                 input       = ss.toString()
                 outdir      = "$outputDir"
-                // 6 reads per file: featureCounts/DEXSeq would hit a strand setting without reads
-                skip_tools  = "kallisto,salmon,featurecounts,dexseq"
+                // 6 reads per file: counting and QC need reads in genes; both are tested on GM12878
+                skip_tools  = "kallisto,salmon,featurecounts,dexseq,qc"
                 arriba_mode = "integrated"
                 // ODCF Arriba files of nf-arriba 0.4.0
                 arriba_known_fusions   = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/known_fusions_hg38_GRCh38_v2.4.0.tsv.gz"
@@ -99,7 +99,7 @@ nextflow_pipeline {
                 ss.text = new File("${projectDir}/assets/samplesheet_cluster_arriba.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
                 input       = ss.toString()
                 outdir      = "$outputDir"
-                skip_tools  = "kallisto,salmon,featurecounts,dexseq,rustqc,qualimap"
+                skip_tools  = "kallisto,salmon,featurecounts,dexseq,qc"
                 arriba_mode = "standalone"
                 // nf-arriba 0.4.0 references (as in conf/test_cluster_arriba.config)
                 star_arriba_index      = "/omics/groups/OE0246/shared/uhrigs/nf-arriba/0.4.0/data/STAR_index_GRCh38viral_GENCODE38"

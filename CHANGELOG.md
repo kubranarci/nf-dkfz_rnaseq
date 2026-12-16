@@ -20,6 +20,7 @@ Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING
 - `--kallisto_fragment_length`/`--kallisto_fragment_length_sd` to quantify single-end samples with Kallisto
 - `--adapters` presets with the adapter sets of the original workflow (`truseq` default); `--clip3pAdapterSeq_R1/_R2` for custom sequences
 - `--rnaseqc_gtf`
+- nf-schema 2.5.1 → 2.7.3, minimum Nextflow 25.04.0 → 25.10.0: Nextflow 26.04 passes command-line values as strings, so boolean flags such as `--run_rsem` failed validation (`Value is [string] but should be [boolean]`); nf-schema ≥ 2.7.2 casts command-line values to their schema type
 - Cluster tests split: `test_cluster` on an ENCODE GM12878 subsample (`tests/cluster/prepare_gm12878.sh`) for the expression part, `test_cluster_arriba` on the nf-arriba test reads for Arriba
 - RSEM off by default (`--run_rsem`); it needs `--adapters none`, because STAR's adapter clipping soft clips bases in the transcriptome BAM, which RSEM rejects (warning and RSEM skipped otherwise). `--quantMode TranscriptomeSAM` only when RSEM runs
 - iGenomes is not used when both `--fasta` and `--fai` are given: that local genome is never combined with iGenomes files

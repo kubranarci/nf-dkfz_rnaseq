@@ -1,0 +1,2 @@
+sample,lane,fastq_1,fastq_2,bam,status,replica,library,platform_unit
+GM12878_BAM,L1,,,/omics/groups/OE0608/internal/kubran/dev_dkfz_worklfows/nf-dkfz_rnaseq/results_cluster/GM12878/control/1/star_alignment/GM12878_control_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam,control,1,ENCLB038ZZZ,SRR3192657

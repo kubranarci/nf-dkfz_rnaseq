@@ -20,6 +20,7 @@ Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING
 - `--kallisto_fragment_length`/`--kallisto_fragment_length_sd` to quantify single-end samples with Kallisto
 - `--adapters` presets with the adapter sets of the original workflow (`truseq` default); `--clip3pAdapterSeq_R1/_R2` for custom sequences
 - `--rnaseqc_gtf`
+- Cluster Arriba tests: nf-arriba test reads plus GM12878 reads per sample (Arriba needs ordinary reads), known fusion and EBV checks; only one STAR run at a time on the worker node (`executor.$local.memory`); STAR argument blocks removed from the cluster profiles (they were overridden by `conf/modules.config` and never took effect)
 - BAM input tests with real tools: `tests/bam_input.nf.test` (CI, STAR BAM of `-profile test` in `tests/data/bam`) and `tests/cluster/bam_input.nf.test` (GM12878 STAR BAM on `/omics`)
 - nf-schema 2.5.1 → 2.7.3, minimum Nextflow 25.04.0 → 25.10.0: Nextflow 26.04 passes command-line values as strings, so boolean flags such as `--run_rsem` failed validation (`Value is [string] but should be [boolean]`); nf-schema ≥ 2.7.2 casts command-line values to their schema type
 - Cluster tests split: `test_cluster` on an ENCODE GM12878 subsample (`tests/cluster/prepare_gm12878.sh`) for the expression part, `test_cluster_arriba` on the nf-arriba test reads for Arriba

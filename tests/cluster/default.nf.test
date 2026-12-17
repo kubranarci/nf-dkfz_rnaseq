@@ -2,7 +2,8 @@
 // DKFZ cluster tests: ODCF GRCh38 references, real tools. Not part of GitHub CI.
 //   - expression part: ENCODE GM12878 subsample (profile test_cluster); prepare the data once with
 //       bash tests/cluster/prepare_gm12878.sh
-//   - Arriba part: nf-arriba test reads in tests/data/arriba, integrated and standalone mode
+//   - Arriba part: nf-arriba test reads plus GM12878 reads per sample (written by the same script),
+//     integrated and standalone mode
 // Run on the cluster:
 //   nf-test test --config nf-test.cluster.config --profile +singularity
 //
@@ -55,18 +56,14 @@ nextflow_pipeline {
         }
     }
 
-    test("Arriba integrated: nf-arriba test reads on the main and chimeric BAM") {
+    test("Arriba integrated: nf-arriba test reads with GM12878 background, main and chimeric BAM") {
 
         when {
             params {
-                // assets/samplesheet_cluster_arriba.csv with absolute paths: nf-test does not start
-                // Nextflow in the repository folder, against which its relative paths resolve
-                def ss = new File("${outputDir}/samplesheet_cluster_arriba.csv")
-                ss.parentFile.mkdirs()
-                ss.text = new File("${projectDir}/assets/samplesheet_cluster_arriba.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
-                input       = ss.toString()
+                // nf-arriba test reads plus a lane of GM12878 reads per sample (tests/cluster/prepare_gm12878.sh)
+                input       = "/omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657/samplesheet_arriba.csv"
                 outdir      = "$outputDir"
-                // 6 reads per file: counting and QC need reads in genes; both are tested on GM12878
+                // counting and QC are tested with test_cluster
                 skip_tools  = "kallisto,salmon,featurecounts,dexseq,qc"
                 arriba_mode = "integrated"
                 // ODCF Arriba files of nf-arriba 0.4.0
@@ -80,24 +77,42 @@ nextflow_pipeline {
         then {
             def results = path(params.outdir).toFile()
             def found = { String suffix -> def l = []; results.eachFileRecurse { f -> if (f.name.endsWith(suffix)) { l << f } }; l }
+            // Integrated mode reads the main STAR output, aligned with the ODCF (Roddy RNAseqWorkflow) chimeric
+            // settings (--chimSegmentMin 15 --chimJunctionOverhangMin 15, SeparateSAMold). The nf-arriba test reads
+            // are made for nf-arriba's own STAR settings (standalone mode, below): with the ODCF settings, STAR keeps
+            // too few of the fusion reads for the known fusion BCR-ABL1 to pass Arriba's filters. So this test only
+            // checks that the fusion reads reach Arriba: BCR-ABL1 is in fusions.tsv or fusions.discarded.tsv of the
+            // paired-end samples (the single-end samples keep none of its reads with the ODCF settings).
+            def hasBcrAbl1 = { File f ->
+                def lines = f.readLines()
+                def col = [:]; lines[0].replaceFirst('^#', '').split('\t').eachWithIndex { c, i -> col[c] = i }
+                lines.drop(1).any { line ->
+                    def c = line.split('\t')
+                    def genes = [c[col.gene1], c[col.gene2]].collect { it.replaceAll(/\([^)]*\)/, '') } as Set
+                    genes == ['BCR', 'ABL1'] as Set
+                }
+            }
+            def pairedEnd = { File f -> f.name.startsWith('arriba_pe_') }
             assertAll(
                 { assert workflow.success },
-                { assert found('.fusions.tsv').size() > 0 },
-                { assert found('.pdf').size() > 0 },
+                { assert found('.fusions.tsv').size() == 4 },
+                // Arriba's PDFs only (MultiQC writes PDF plots as well)
+                { assert found('.pdf').findAll { f -> f.parentFile.name == 'arriba' }.size() == 4 },
+                { assert (found('.fusions.tsv') + found('.fusions.discarded.tsv')).findAll(pairedEnd).size() == 4 },
+                { assert ['arriba_pe_single', 'arriba_pe_multi'].every { s ->
+                    (found('.fusions.tsv') + found('.fusions.discarded.tsv')).findAll { f -> f.name.startsWith(s + '_') }.any { f -> hasBcrAbl1(f) } } },
                 // no second alignment in integrated mode
                 { assert !workflow.trace.tasks().any { t -> t.name.contains('STAR_ARRIBA_WF') } }
             )
         }
     }
 
-    test("Arriba standalone with viral genomes: nf-arriba test reads and references") {
+    test("Arriba standalone with viral genomes: nf-arriba test reads with GM12878 background") {
 
         when {
             params {
-                def ss = new File("${outputDir}/samplesheet_cluster_arriba.csv")
-                ss.parentFile.mkdirs()
-                ss.text = new File("${projectDir}/assets/samplesheet_cluster_arriba.csv").text.replace('tests/data/arriba/', "${projectDir}/tests/data/arriba/")
-                input       = ss.toString()
+                // nf-arriba test reads plus a lane of GM12878 reads per sample (tests/cluster/prepare_gm12878.sh)
+                input       = "/omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657/samplesheet_arriba.csv"
                 outdir      = "$outputDir"
                 skip_tools  = "kallisto,salmon,featurecounts,dexseq,qc"
                 arriba_mode = "standalone"
@@ -116,14 +131,28 @@ nextflow_pipeline {
         then {
             def results = path(params.outdir).toFile()
             def found = { String suffix -> def l = []; results.eachFileRecurse { f -> if (f.name.endsWith(suffix)) { l << f } }; l }
+            // the known fusion of the nf-arriba test reads, as nf-arriba's test/test1.sh checks it: 2 split
+            // reads per side, tag Mitelman, a kinase domain in retained_protein_domains (searched, since GM12878 reads can add other events)
+            def knownFusion = { File f ->
+                def lines = f.readLines()
+                def col = [:]; lines[0].replaceFirst('^#', '').split('\t').eachWithIndex { c, i -> col[c] = i }
+                lines.drop(1).any { line ->
+                    def c = line.split('\t')
+                    c[col.split_reads1] == '2' && c[col.split_reads2] == '2' && c[col.tags].contains('Mitelman') && c[col.retained_protein_domains].contains('kinase')
+                }
+            }
             assertAll(
                 { assert workflow.success },
-                { assert found('.fusions.tsv').size() > 0 },
-                { assert found('.pdf').size() > 0 },
-                { assert found('_fusions_alignments.bam').size() > 0 },
-                { assert found('_virus_alignments.bam').size() > 0 },
-                // as nf-arriba's own test (test/test1.sh): the virus NC_001357 is expressed
-                { assert found('.virus_expression.tsv').any { f -> f.text.contains('NC_001357') } }
+                { assert found('.fusions.tsv').size() == 4 },
+                // Arriba's PDFs only (MultiQC writes PDF plots as well)
+                { assert found('.pdf').findAll { f -> f.parentFile.name == 'arriba' }.size() == 4 },
+                { assert found('_fusions_alignments.bam').size() == 4 },
+                { assert found('_virus_alignments.bam').size() == 4 },
+                // as nf-arriba's own test (test/test1.sh): the known fusion, and the virus NC_001357 is expressed
+                { assert found('.fusions.tsv').every { f -> knownFusion(f) } },
+                { assert found('.virus_expression.tsv').every { f -> f.text.contains('NC_001357') } },
+                // GM12878 is an EBV-transformed cell line: Epstein-Barr virus (RefSeq NC_007605) is expressed
+                { assert found('.virus_expression.tsv').any { f -> f.text.contains('NC_007605') } }
             )
         }
     }

@@ -25,7 +25,8 @@ process ARRIBA_QUANTIFY_VIRUS {
     """
     export VIRAL_CONTIGS='${viral_contigs}'
 
-    HAS_VIRUS=\$(samtools idxstats ${bam} | awk -v vc="\$VIRAL_CONTIGS" '\$3>0 && match(\$1,vc) {print \$1}' | head -n 1)
+    # first viral contig with reads; awk reads all lines (no head), so no broken pipe under pipefail
+    HAS_VIRUS=\$(samtools idxstats ${bam} | awk -v vc="\$VIRAL_CONTIGS" '!found && \$3>0 && match(\$1,vc) {print \$1; found=1}')
 
     # 3. Route the logic safely
     if [ -z "\$HAS_VIRUS" ]; then

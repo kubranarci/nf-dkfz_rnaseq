@@ -43,7 +43,7 @@ Each difference is tagged:
 | DEXSeq exon counts | subread 1.6.5 | – | subread 2.0.6 | Same |
 | Kallisto | 0.46.0, off by default | – | 0.51.1, on by default | Changed (results) |
 | Kallisto TPM rescaling | `kallistoRescaleTPM` | – | transcripts mapped to genes | Fixed in original |
-| Arriba | 2.2.1 on the main + chimeric BAM | 2.4.0 on its own alignment | 2.5.0, `--arriba_mode integrated` or `standalone` | Changed (results) |
+| Arriba | 2.2.1 on the main + chimeric BAM | 2.4.0 on its own alignment | 2.5.1 on its own alignment, as nf-arriba | Changed (results) |
 | Strandedness | not determined | – | not determined | Same |
 | Salmon, RSEM, RustQC, FastQC, MultiQC | – | – | yes | Added |
 
@@ -61,7 +61,7 @@ RNAseqWorkflow switched the whole run with `useSingleEndProcessing=true`. This p
 
 ### 1.3 BAM input — Changed (technical) / Added
 
-nf-arriba accepted one BAM file and re-aligned it, reading it with `bin/bam_file_reader.sh` (`samtools collate`, singletons and invalid flags dropped, secondary/supplementary alignments removed, SAM tags removed). This pipeline accepts a `bam` column for every sample. With `--bam_input aligned` (default) a BAM aligned with STAR is used as the alignment: the STAR run is skipped and the BAM is sorted and duplicate marked again; RSEM needs the `transcriptome_bam` column, and Qualimap and integrated Arriba are skipped for such samples (no unsorted / chimeric BAM). Any other BAM, and every BAM with `--bam_input realign`, is converted with `samtools collate | samtools fastq` (secondary and supplementary alignments dropped, singletons written to a separate file that is not used) and re-aligned, as nf-arriba did. From a STAR BAM, FASTQ is only made for FastQC, Salmon, Kallisto and standalone Arriba. Several BAMs per sample are allowed for re-alignment (one per row), one for a STAR BAM. RNAseqWorkflow had no BAM input.
+nf-arriba accepted one BAM file and re-aligned it, reading it with `bin/bam_file_reader.sh` (`samtools collate`, singletons and invalid flags dropped, secondary/supplementary alignments removed, SAM tags removed). This pipeline accepts a `bam` column for every sample. With `--bam_input aligned` (default) a BAM aligned with STAR is used as the alignment: the STAR run is skipped and the BAM is sorted and duplicate marked again; RSEM needs the `transcriptome_bam` column, and Qualimap is skipped for such samples (no unsorted BAM). Any other BAM, and every BAM with `--bam_input realign`, is converted with `samtools collate | samtools fastq` (secondary and supplementary alignments dropped, singletons written to a separate file that is not used) and re-aligned, as nf-arriba did. From a STAR BAM, FASTQ is only made for FastQC, Salmon, Kallisto and Arriba. Several BAMs per sample are allowed for re-alignment (one per row), one for a STAR BAM. RNAseqWorkflow had no BAM input.
 
 ## 2. Reference files
 
@@ -151,7 +151,7 @@ This closes TODO (a) of `rnaseq_processing.sh` ("parse read length, specify sjdb
 
 The original gave all lanes of a sample the same LB, so duplicate marking treated them as one library. Here LB comes from the samplesheet: give the same `library` to all rows of one library to get the same behaviour.
 
-nf-arriba wrote no read groups. This pipeline writes the same read groups for the standalone Arriba alignment.
+nf-arriba wrote no read groups. This pipeline writes the same read groups for the Arriba alignment.
 
 ### 3.8 STAR temporary files and BAM names — Changed (technical)
 
@@ -288,27 +288,33 @@ The original skipped Kallisto (and Arriba) for single-end runs. This pipeline al
 
 ## 7. Arriba
 
-This pipeline has two modes (`--arriba_mode`). The default is `standalone`.
+Arriba runs as in nf-arriba: on its own STAR alignment with the parameters recommended by Arriba, optionally against the genome plus RefSeq viral genomes. RNAseqWorkflow's way of running Arriba, on the main alignment and its chimeric BAM, is not ported: its results were not used, and with the ODCF chimeric settings of the main alignment (`--chimSegmentMin 15 --chimJunctionOverhangMin 15`) short or weakly supported fusions are missed. On the nf-arriba test reads with GM12878 background, the known fusion BCR-ABL1 was found with the nf-arriba settings but discarded (`no_coverage`, 0 + 2 split reads) on the main alignment. The chimeric BAM of the main alignment is still written, as in RNAseqWorkflow.
 
-### 7.1 `integrated` compared with RNAseqWorkflow
+### 7.1 Compared with RNAseqWorkflow
 
-| | RNAseqWorkflow | `integrated` |
-| - | -------------- | ------------ |
-| Input | `-x` main and `-c` chimeric duplicate-marked BAM | same — Same |
-| Arriba version | 2.2.1 | 2.5.0 — Changed (results) |
-| Reference / annotation | `-a GENOME_FA -g GENE_MODELS` | `-a --fasta -g --arriba_gtf` (default: GENCODE GTF) — Same |
+| | RNAseqWorkflow | This pipeline |
+| - | -------------- | ------------- |
+| Input | `-x` main and `-c` chimeric duplicate-marked BAM | its own STAR alignment with the nf-arriba parameters (7.2) — Changed (results) |
+| Arriba version | 2.2.1 | 2.5.1 — Changed (results) |
+| Reference / annotation | `-a GENOME_FA -g GENE_MODELS` | `-a` genome plus viral genomes, `-g --arriba_gtf` (default: GENCODE GTF) — Changed (technical) |
+| Viral genomes, virus expression | – | yes (`--viral_contigs false` to switch off) — Added |
 | Known fusions | `-k` and `-t` | `-k` and `-t` — Same |
 | Blacklist | `-b` | `-b` — Same |
 | Protein domains | only for the plots | also `-p` for Arriba (adds the `retained_protein_domains` column) — Changed (technical) |
+| Filters | Arriba defaults | `-f no_genomic_support,genomic_support -I`, as nf-arriba — Changed (results) |
 | SVs | – | `-d` from the `sophia_svs` column — Added |
 | Plots | `draw_fusions.R` with annotation, protein domains, cytobands, alignments | same — Same |
 | Fusion-supporting alignments | – | `<id>_fusions_alignments.bam` — Added |
 | Discarded fusions | gzipped | uncompressed — Changed (technical) |
 | Single-end | Arriba skipped | Arriba runs — Changed (results) |
+| STAR BAM as input | – (no BAM input) | Arriba re-aligns from FASTQ made from the BAM — Added |
 
-### 7.2 `standalone` compared with nf-arriba
+### 7.2 Compared with nf-arriba
 
-| | nf-arriba | `standalone` |
+Arriba 2.5.1 (not 2.5.0 as nf-core/modules): Arriba 2.5.0's `quantify_virus_expression.sh` filters tandem repeats with `(AA.?){8}|…`, which the mawk of the Arriba containers (1.3.4 20240123) evaluates wrongly, so every viral read is dropped and no virus is reported (nf-arriba's test virus NC_001357 was missing). 2.5.1 has a mawk-compatible pattern ("mawk-compatible regex for tandem repeats") and also fixes the strand assignment of single-end reads. Container: Bioconda `arriba:2.5.1--h87b9561_0`; the database download keeps the 2.5.0 container (it needs wget).
+
+
+| | nf-arriba | This pipeline |
 | - | --------- | ------------ |
 | STAR parameters | `bin/main.sh` | same options (`--outFilterMultimapNmax 50 --peOverlapNbasesMin 10 --alignSJstitchMismatchNmax 5 -1 5 5 --alignSplicedMateMapLminOverLmate 0.5 --chimSegmentMin 10 --chimScoreDropMax 30 --chimScoreSeparation 1 --chimScoreJunctionNonGTAG 0 --chimJunctionOverhangMin 10 --chimOutType WithinBAM HardClip --chimSegmentReadGapMax 3 --chimMultimapNmax 50`) — Same |
 | Read groups | none | one per samplesheet row — Changed (technical) |
@@ -316,7 +322,7 @@ This pipeline has two modes (`--arriba_mode`). The default is `standalone`.
 | Arriba input | unsorted stream | coordinate-sorted BAM (same alignments) — Changed (technical) |
 | Viral filter | `samtools view -e 'rname!~"Coliphage"'` | same, `--ignore_viruses` — Same |
 | Arriba options | `-b -k -t -p -d -f no_genomic_support,genomic_support -I` | same — Same |
-| Arriba / STAR / samtools | 2.4.0 / 2.7.10a / 1.14 | 2.5.0 / 2.7.10a / 1.21–1.22 — Changed (results) |
+| Arriba / STAR / samtools | 2.4.0 / 2.7.10a / 1.14 | 2.5.1 / 2.7.10a / 1.21–1.22 — Changed (results) |
 | Reference | preset with viral genomes and pre-built index | built from `--fasta` + RefSeq viral genomes, or `--fasta_with_virus` / `--star_arriba_index` — Changed (technical) |
 | Without viral genomes | not possible | `--viral_contigs false` reuses the main STAR index — Added |
 | Virus expression | `quantify_virus_expression.sh` | same; writes an empty table with header if no viral reads — Changed (technical) |
@@ -345,10 +351,10 @@ All Arriba modules are kept in `modules/local/arriba/`: `arriba`, `download` and
 | RNA-SeQC | 1.1.8 | – | 2.4.2 |
 | Qualimap | 2.2.1 | – | 2.3 |
 | Kallisto | 0.46.0 | – | 0.51.1 |
-| Arriba | 2.2.1 | 2.4.0 | 2.5.0 |
+| Arriba | 2.2.1 | 2.4.0 | 2.5.1 (database download: 2.5.0 release files) |
 | Python (bsnp.py, DEXSeq annotation) | 2.7.9 | – | 3.x (pysam 0.22.0; HTSeq 2.1.2 / Python 3.13) |
 | Perl (FPKM/TPM, qcJson, Kallisto rescaling) | system Perl | – | 5.26 (biocontainers) |
-| R (draw_fusions.R) | 3.4.2 | from Arriba package | from the Arriba 2.5.0 container |
+| R (draw_fusions.R) | 3.4.2 | from Arriba package | from the Arriba 2.5.1 container |
 | Salmon / RSEM / RustQC / FastQC / MultiQC | – | – | 1.10.3 / 1.3.3 / 0.2.1 / 0.12.1 / 1.32 |
 
 The exact versions of every run are in `pipeline_info/rnaseqprofiling_software_mqc_versions.yml` and in the MultiQC report.
@@ -363,7 +369,6 @@ The exact versions of every run are in `pipeline_info/rnaseqprofiling_software_m
 | FastQC | on | `--skip_tools fastqc` |
 | MultiQC report | on | – |
 | BAM input for all samples: STAR BAMs used as the alignment, other BAMs re-aligned | `--bam_input aligned` | `--bam_input realign` |
-| Fusion-supporting alignments in integrated mode | on | – |
 | Automatic reference preparation | when files are missing | give the files |
 
 ## 10. Not ported
@@ -384,6 +389,6 @@ The exact versions of every run are in `pipeline_info/rnaseqprofiling_software_m
 - featureCounts gene and exon tables: expected to agree when the same GTF, exclude list and DEXSeq annotation are given (subread 2.0.6 vs 1.6.5 aside).
 - QC JSON: RNA-SeQC metrics come from a different RNA-SeQC version (4.1), and some keys are gone (4.2). Flagstat keys are unchanged.
 - Kallisto `abundance.rescaled.tsv`: differs on purpose (6.5); `abundance.tsv` differs only by the Kallisto version.
-- Arriba: version 2.5.0, and in integrated mode protein domains are also passed to Arriba (7.1).
+- Arriba: not comparable. It runs on its own alignment with the nf-arriba parameters instead of the main alignment, with version 2.5.1 and viral genomes (7.1).
 - Read group IDs and LB values differ (3.7), which can matter for tools that merge BAMs.
 - Fingerprints (`bsnp.txt`): bases below quality 20 are not counted any more (4.3), so allele counts can be lower than in Roddy runs.

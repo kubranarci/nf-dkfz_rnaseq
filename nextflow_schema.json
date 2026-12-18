@@ -34,7 +34,7 @@
                 },
                 "skip_tools": {
                     "type": "string",
-                    "description": "Comma-separated list of tools to skip: fastqc, star, qc, fingerprinting, rnaseqc, qualimap, rustqc, qcjson, featurecounts, dexseq, arriba, rsem, salmon, kallisto. 'qc' skips all alignment QC; without 'star' only FastQC, Salmon, Kallisto and standalone Arriba run.",
+                    "description": "Comma-separated list of tools to skip: fastqc, star, qc, fingerprinting, rnaseqc, qualimap, rustqc, qcjson, featurecounts, dexseq, arriba, rsem, salmon, kallisto. 'qc' skips all alignment QC; without 'star' only FastQC, Salmon, Kallisto and Arriba run.",
                     "errorMessage": "Should be a comma-separated list of: fastqc, star, qc, fingerprinting, rnaseqc, qualimap, rustqc, qcjson, featurecounts, dexseq, arriba, rsem, salmon, kallisto",
                     "pattern": "^((fastqc|star|qc|fingerprinting|rnaseqc|qualimap|rustqc|qcjson|featurecounts|dexseq|arriba|rsem|salmon|kallisto)?,?)*(?<!,)$",
                     "fa_icon": "fas fa-forward"
@@ -303,22 +303,12 @@
             "fa_icon": "fas fa-random",
             "description": "Gene fusion detection with Arriba (nf-arriba style alignment with viral contigs).",
             "properties": {
-                "arriba_mode": {
-                    "type": "string",
-                    "default": "standalone",
-                    "enum": [
-                        "standalone",
-                        "integrated"
-                    ],
-                    "description": "standalone: separate Arriba-optimised STAR alignment with viral detection (DKFZ-ODCF/nf-arriba). integrated: Arriba on the main STAR alignment and its chimeric BAM (DKFZ-ODCF/RNAseqWorkflow), no extra alignment.",
-                    "fa_icon": "fas fa-random"
-                },
                 "star_arriba_index": {
                     "type": "string",
                     "format": "path",
                     "exists": true,
                     "fa_icon": "fas fa-bezier-curve",
-                    "description": "STAR index for the standalone Arriba alignment. Built from --fasta_with_virus if not given (or the main STAR index is reused when --viral_contigs is empty)."
+                    "description": "STAR index for the Arriba alignment. Built from --fasta_with_virus if not given (or the main STAR index is reused when --viral_contigs is empty)."
                 },
                 "fasta_with_virus": {
                     "type": "string",
@@ -327,7 +317,7 @@
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.fn?a(sta)?$",
                     "description": "Genome + viral genomes FASTA matching --star_arriba_index. Built from --fasta and the viral genomes if not given.",
-                    "help_text": "Only used with --arriba_mode standalone and viral contigs (--viral_contigs not empty).",
+                    "help_text": "Only used with viral contigs (--viral_contigs not empty).",
                     "fa_icon": "far fa-file-code"
                 },
                 "arriba_gtf": {
@@ -345,7 +335,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$",
-                    "description": "RefSeq viral genomes FASTA (standalone mode). Downloaded from the Arriba release if neither this nor --fasta_with_virus is given.",
+                    "description": "RefSeq viral genomes FASTA. Downloaded from the Arriba release if neither this nor --fasta_with_virus is given.",
                     "help_text": "This parameter is *mandatory* if `--star_arriba_index` or '--fasta_with_virus' is not specified. If you don't have a star_arriba_index or fasta_with_virus available this will be generated for you automatically.",
                     "fa_icon": "far fa-file-code"
                 },
@@ -391,7 +381,7 @@
                         "boolean"
                     ],
                     "default": "^[AN]C_",
-                    "description": "Regular expression matching the names of viral contigs (standalone mode). Set to false to align without viral genomes (the main STAR index is then reused).",
+                    "description": "Regular expression matching the names of viral contigs. Set to false to align without viral genomes (the main STAR index is then reused).",
                     "fa_icon": "fas fa-virus"
                 },
                 "ignore_viruses": {

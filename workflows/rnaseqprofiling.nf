@@ -43,7 +43,7 @@ workflow RNASEQPROFILING {
     //                                  alignment is skipped, the BAM is sorted and duplicate marked
     //                                  again. Any other BAM is re-aligned.
     //   --bam_input realign            every BAM is converted to FASTQ and re-aligned.
-    // FASTQ for FastQC, Salmon, Kallisto and standalone Arriba is made from a STAR BAM only if
+    // FASTQ for FastQC, Salmon, Kallisto and Arriba is made from a STAR BAM only if
     // one of these tools runs.
     //
     ch_input_by_type = ch_input.branch { meta, _files ->
@@ -85,7 +85,7 @@ workflow RNASEQPROFILING {
         }
 
     def fastq_tools = !isSkipped('fastqc') || !isSkipped('salmon') || !isSkipped('kallisto') ||
-        (!isSkipped('arriba') && params.arriba_mode == 'standalone')
+        !isSkipped('arriba')
     BAM_TO_FASTQ(
         ch_bam_by_aligner.other.mix(fastq_tools ? ch_bam_by_aligner.star : channel.empty())
     )
@@ -96,7 +96,7 @@ workflow RNASEQPROFILING {
 
     // aligned with STAR by this pipeline
     ch_samplesheet = ch_input_by_type.fastq.mix(ch_converted.other)
-    // FastQC, Salmon, Kallisto, standalone Arriba: also the reads of the STAR BAMs
+    // FastQC, Salmon, Kallisto, Arriba: also the reads of the STAR BAMs
     ch_fastq_reads = ch_samplesheet.mix(ch_converted.star)
     // STAR BAMs used as the alignment, and their transcriptome BAMs (RSEM)
     ch_star_bam = ch_bam_by_aligner.star
@@ -140,7 +140,7 @@ workflow RNASEQPROFILING {
         ch_versions = ch_versions.mix(FASTQC.out.versions)
     }
     //
-    // Without STAR only the FASTQ based tools run (FastQC, Salmon, Kallisto, standalone Arriba).
+    // Without STAR only the FASTQ based tools run (FastQC, Salmon, Kallisto, Arriba).
     // STAR BAMs given in the samplesheet are not used then either.
     //
     def run_star = !isSkipped("star")
@@ -150,7 +150,7 @@ workflow RNASEQPROFILING {
     ch_flagstat       = channel.empty()
 
     if (!run_star) {
-        log.warn "Skipping STAR alignment as requested with --skip_tools: alignment QC, featureCounts, DEXSeq, RSEM and Arriba (integrated mode) are not run."
+        log.warn "Skipping STAR alignment as requested with --skip_tools: alignment QC, featureCounts, DEXSeq and RSEM are not run."
     } else {
         STAR_WF (
             ch_samplesheet,
@@ -171,9 +171,6 @@ workflow RNASEQPROFILING {
         ch_star_bam.subscribe { meta, _bam ->
             if (!isSkipped('qc') && !isSkipped('qualimap')) {
                 log.warn "${meta.id}: Qualimap skipped: it needs STAR's unsorted BAM, which a given STAR BAM does not include."
-            }
-            if (!isSkipped('arriba') && params.arriba_mode == 'integrated') {
-                log.warn "${meta.id}: Arriba (integrated) skipped: it needs STAR's chimeric BAM, which a given STAR BAM does not include."
             }
         }
         ch_bam_by_aligner.star.subscribe { meta, _bams ->
@@ -237,44 +234,32 @@ workflow RNASEQPROFILING {
     }
 
 
-    if (isSkipped("arriba") || (!run_star && params.arriba_mode == 'integrated')){
-        log.info isSkipped("arriba") ? "Skipping Arriba as requested with --skip_tools." : "Skipping Arriba: --arriba_mode integrated needs the STAR alignment."
+    if (isSkipped("arriba")) {
+        log.info "Skipping Arriba as requested with --skip_tools."
     }
     else
     {
-        def arriba_standalone = params.arriba_mode == 'standalone'
+        // Arriba on its own STAR alignment (DKFZ-ODCF/nf-arriba).
         // --viral_contigs false (or an empty value) switches viral detection off
-        def use_viral         = arriba_standalone && params.viral_contigs instanceof CharSequence && params.viral_contigs.toString().trim()
+        def use_viral = params.viral_contigs instanceof CharSequence && params.viral_contigs.toString().trim()
 
-        if (arriba_standalone) {
-            STAR_ARRIBA_WF(
-                ch_fastq_reads,
-                PREPARE_GENOME.out.star_arriba_index,
-                arriba_gtf_ch,
-                use_viral
-            )
-            ch_versions      = ch_versions.mix(STAR_ARRIBA_WF.out.versions)
-            ch_multiqc_files = ch_multiqc_files.mix(STAR_ARRIBA_WF.out.multiqc_files.map{ _meta, files -> files })
-            ch_arriba_alignments = STAR_ARRIBA_WF.out.bam
-            ch_arriba_fasta      = PREPARE_GENOME.out.fasta_with_virus
-        } else {
-            // RNAseqWorkflow style: main duplicate-marked BAM + chimeric BAM
-            ch_arriba_alignments = ch_mkdup_bam
-                .map { meta, bam, bai -> [ meta.id, meta, bam, bai ] }
-                .join(STAR_WF.out.ch_chimeric_mkdup_bam.map { meta, bam, bai -> [ meta.id, bam, bai ] })
-                .map { _id, meta, bam, bai, chimeric_bam, _chimeric_bai -> [ meta, bam, bai, chimeric_bam ] }
-            ch_arriba_fasta      = fasta_ch
-        }
+        STAR_ARRIBA_WF(
+            ch_fastq_reads,
+            PREPARE_GENOME.out.star_arriba_index,
+            arriba_gtf_ch,
+            use_viral
+        )
+        ch_versions      = ch_versions.mix(STAR_ARRIBA_WF.out.versions)
+        ch_multiqc_files = ch_multiqc_files.mix(STAR_ARRIBA_WF.out.multiqc_files.map{ _meta, files -> files })
 
         ARRIBA_WF(
-            ch_arriba_alignments,
-            ch_arriba_fasta,
+            STAR_ARRIBA_WF.out.bam,
+            PREPARE_GENOME.out.fasta_with_virus,
             arriba_gtf_ch,
             PREPARE_GENOME.out.arriba_blacklist,
             PREPARE_GENOME.out.arriba_known,
             PREPARE_GENOME.out.arriba_cytobands,
             PREPARE_GENOME.out.arriba_domains,
-            params.arriba_mode,
             use_viral
         )
         ch_versions = ch_versions.mix(ARRIBA_WF.out.versions)

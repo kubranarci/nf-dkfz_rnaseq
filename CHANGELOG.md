@@ -13,13 +13,15 @@ Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING
 
 - Reference preparation in one place (`PREPARE_GENOME`): FASTA index, exclude GTF, DEXSeq annotation, collapsed RNA-SeQC gene model, transcript FASTA and all indices (STAR, Salmon, Kallisto, RSEM, Arriba) are built from `--fasta`/`--gtf` when not given; `--references build|given`, `<outdir>/genome/references.yaml` for `-params-file`
 - `--sjdbOverhang` derived from the read length when the STAR index is built
-- `--arriba_mode integrated` (Arriba on the main + chimeric BAM, as the Roddy workflow) next to `standalone` (nf-arriba)
+- Arriba as nf-arriba (own STAR alignment, viral genomes) for every run; RNAseqWorkflow's Arriba on the main + chimeric BAM is not ported (its results were not used, and the ODCF chimeric settings miss fusions)
 - Samplesheet column `sophia_svs`: SOPHIA SVs passed to Arriba `-d`
+- Arriba 2.5.1 (Bioconda container) instead of 2.5.0: 2.5.0's virus quantification drops all viral reads with mawk
 - Samplesheet column `bam`: with `--bam_input aligned` (default) a STAR BAM is used as the alignment (sorted and duplicate marked again; optional `transcriptome_bam` column for RSEM), other BAMs are re-aligned (`BAM_TO_FASTQ`); `--bam_input realign` re-aligns every BAM
 - Chimeric BAM (`<id>_STAR.Chimeric.out_sorted_markdup.bam`) and md5 files are published, as in the Roddy workflow
 - `--kallisto_fragment_length`/`--kallisto_fragment_length_sd` to quantify single-end samples with Kallisto
 - `--adapters` presets with the adapter sets of the original workflow (`truseq` default); `--clip3pAdapterSeq_R1/_R2` for custom sequences
 - `--rnaseqc_gtf`
+- DKFZ cluster profiles as in the other DKFZ nf workflows (`conf/dkfz_internal/`): `dkfz_cluster_hg38` (ODCF GRCh38_decoy_ebv_phiX, GENCODE v39, as RNAseqWorkflow's analysisRNAseqGRCh38.xml) and `dkfz_cluster_hg37` (hs37d5, GENCODE 19, as analysisRNAseq.xml), LSF executor; `dkfz_arriba_hg38/hg37` add Arriba standalone with viral genomes. They replace `test_cluster` and `test_cluster_arriba`
 - Cluster Arriba tests: nf-arriba test reads plus GM12878 reads per sample (Arriba needs ordinary reads), known fusion and EBV checks; only one STAR run at a time on the worker node (`executor.$local.memory`); STAR argument blocks removed from the cluster profiles (they were overridden by `conf/modules.config` and never took effect)
 - BAM input tests with real tools: `tests/bam_input.nf.test` (CI, STAR BAM of `-profile test` in `tests/data/bam`) and `tests/cluster/bam_input.nf.test` (GM12878 STAR BAM on `/omics`)
 - nf-schema 2.5.1 → 2.7.3, minimum Nextflow 25.04.0 → 25.10.0: Nextflow 26.04 passes command-line values as strings, so boolean flags such as `--run_rsem` failed validation (`Value is [string] but should be [boolean]`); nf-schema ≥ 2.7.2 casts command-line values to their schema type

@@ -4,8 +4,8 @@ process ARRIBA_VIRAL_ALIGNMENTS {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/27/27475cdcdbcc8c0ffb6b5ca8c2e6567dbe490edb96f5df4e8f01f4f95912dcd3/data' :
-        'community.wave.seqera.io/library/arriba_wget:a3e48cf793a0b654' }"
+        'https://depot.galaxyproject.org/singularity/arriba:2.5.1--h87b9561_0' :
+        'quay.io/biocontainers/arriba:2.5.1--h87b9561_0' }"
 
     input:
     tuple val(meta), path(bam), path(bai)
@@ -22,7 +22,8 @@ process ARRIBA_VIRAL_ALIGNMENTS {
     export VIRAL_CONTIGS='${viral_contigs}'
 
     # Pre check to see if any viral reads exist
-    HAS_VIRUS=\$(samtools idxstats ${bam} | awk -v vc="\$VIRAL_CONTIGS" '\$3>0 && match(\$1,vc) {print \$1}' | head -n 1)
+    # first viral contig with reads; awk reads all lines (no head), so no broken pipe under pipefail
+    HAS_VIRUS=\$(samtools idxstats ${bam} | awk -v vc="\$VIRAL_CONTIGS" '!found && \$3>0 && match(\$1,vc) {print \$1; found=1}')
 
     if [ -z "\$HAS_VIRUS" ]; then
         # No viruses found. Generate an empty BAM containing only the header.

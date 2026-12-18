@@ -68,7 +68,7 @@ workflow STAR_WF {
     multiqc_files = multiqc_files.mix(SAMBAMBA_FLAGSTAT.out.stats)
 
     //
-    // Chimeric alignments: sort, mark duplicates, index (input of the integrated Arriba mode)
+    // Chimeric alignments: sort, mark duplicates, index (output of RNAseqWorkflow)
     //
     SAMTOOLS_SORT_CHIMERIC(
         STAR_ALIGN.out.sam,

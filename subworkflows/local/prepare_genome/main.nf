@@ -202,7 +202,7 @@ workflow PREPARE_GENOME {
         .mix(refEntry('rsem_index', ch_rsem_index, 'indexes/rsem', need, missing))
 
     //
-    // Arriba: database files, genome + viral genomes, STAR index of the standalone alignment
+    // Arriba: database files, genome + viral genomes, STAR index of the Arriba alignment
     //
     def arriba_on        = 'arriba_blacklist' in need
     def arriba_viral     = arribaViral()
@@ -249,8 +249,8 @@ workflow PREPARE_GENOME {
             ch_references = ch_references.mix(channel.of([ 'star_arriba_index', params.star_arriba_index ]))
         }
 
-        // without viral contigs the standalone alignment reuses the main STAR index
-        if (params.arriba_mode == 'standalone' && !arriba_viral && !params.star_arriba_index) {
+        // without viral contigs the Arriba alignment reuses the main STAR index
+        if (!arriba_viral && !params.star_arriba_index) {
             ch_star_arriba_index = ch_star_index
         }
     }
@@ -287,7 +287,7 @@ workflow PREPARE_GENOME {
     arriba_known      = ch_arriba_known       // channel: path or []
     arriba_domains    = ch_arriba_domains     // channel: path or []
     arriba_cytobands  = ch_arriba_cytobands   // channel: path or []
-    fasta_with_virus  = ch_fasta_with_virus   // channel: [ val(meta), fasta ] reference of the standalone Arriba alignment
+    fasta_with_virus  = ch_fasta_with_virus   // channel: [ val(meta), fasta ] reference of the Arriba alignment
     star_arriba_index = ch_star_arriba_index  // channel: [ val(meta), dir ]
     references_yaml   = ch_references_yaml    // channel: path
 }
@@ -317,14 +317,12 @@ def referencesNeeded() {
     }
     if (!isSkipped('kallisto')) { needed += [ 'gencode_exclude', 'kallisto_index' ] }
     if (!isSkipped('salmon'))   { needed += [ 'transcriptome', 'salmon_index' ] }
-    if (!isSkipped('arriba') && (star || params.arriba_mode == 'standalone')) {
+    if (!isSkipped('arriba')) {
         needed += [ 'arriba_blacklist', 'arriba_known_fusions', 'arriba_protein_domains', 'arriba_cytobands' ]
-        if (params.arriba_mode == 'standalone') {
-            if (arribaViral()) {
-                needed += [ 'fasta_with_virus', 'star_arriba_index' ]
-            } else if (!star) {
-                needed << 'star_arriba_index'
-            }
+        if (arribaViral()) {
+            needed += [ 'fasta_with_virus', 'star_arriba_index' ]
+        } else if (!star) {
+            needed << 'star_arriba_index'
         }
     }
     // indices built here from transcript sequences need them even if only the index is missing
@@ -342,7 +340,7 @@ def referenceGiven(String key) {
 }
 
 def arribaViral() {
-    return params.arriba_mode == 'standalone' && params.viral_contigs instanceof CharSequence && params.viral_contigs.toString().trim()
+    return params.viral_contigs instanceof CharSequence && params.viral_contigs.toString().trim()
 }
 
 def givenOrEmpty(String key) {

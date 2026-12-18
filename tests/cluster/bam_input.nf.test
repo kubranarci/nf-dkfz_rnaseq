@@ -1,7 +1,7 @@
 //
 // DKFZ cluster test: BAM input on real-sized data. The GM12878 STAR BAM is copied once from a
-// test_cluster run next to the GM12878 FASTQs:
-//   nextflow run . -profile test_cluster,singularity --outdir results_cluster
+// dkfz_cluster_hg38 run next to the GM12878 FASTQs:
+//   nextflow run . -profile dkfz_cluster_hg38,singularity --outdir results_cluster
 //   cp results_cluster/GM12878/control/1/star_alignment/GM12878_control_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam \
 //      /omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657/GM12878_control_rep1_STAR.bam
 // Run on the cluster:
@@ -14,7 +14,7 @@ nextflow_pipeline {
     tag "cluster"
     tag "bam_input"
 
-    test("test_cluster: GM12878 STAR BAM as input (--bam_input aligned)") {
+    test("dkfz_cluster_hg38: GM12878 STAR BAM as input (--bam_input aligned)") {
 
         when {
             params {

@@ -1,5 +1,5 @@
 //
-// STAR_ARRIBA_WF  (--arriba_mode standalone)
+// STAR_ARRIBA_WF  (Arriba's own STAR alignment, as DKFZ-ODCF/nf-arriba)
 //
 // Separate STAR alignment with the parameters recommended by Arriba, as in DKFZ-ODCF/nf-arriba:
 // multimappers up to 50, chimeric alignments WithinBAM, optionally against genome + RefSeq viral

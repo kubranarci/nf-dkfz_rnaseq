@@ -1,0 +1,52 @@
+//
+// DKFZ cluster test, Arriba part: the nf-arriba test reads alone, as in nf-arriba's test, profile
+// dkfz_cluster_hg38 with the settings of dkfz_arriba_hg38. Not part of GitHub CI. The samplesheet is
+// written by tests/cluster/prepare_gm12878.sh. Run only this file on the cluster:
+//   nf-test test tests/cluster/arriba.nf.test --config nf-test.cluster.config --profile +singularity
+//
+nextflow_pipeline {
+
+    name "Test pipeline on the DKFZ cluster: Arriba"
+    script "../../main.nf"
+    tag "cluster"
+    tag "arriba"
+
+    test("Arriba with viral genomes: nf-arriba test reads") {
+
+        when {
+            params {
+                // nf-arriba test reads (tests/cluster/prepare_gm12878.sh)
+                input       = "/omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657/samplesheet_arriba.csv"
+                outdir      = "$outputDir"
+                // Arriba only, as dkfz_arriba_hg38; the Arriba references are those of dkfz_cluster_hg38 (nf-arriba 0.4.0)
+                skip_tools  = "kallisto,salmon,featurecounts,dexseq,qc"
+            }
+        }
+
+        then {
+            def results = path(params.outdir).toFile()
+            def found = { String suffix -> def l = []; results.eachFileRecurse { f -> if (f.name.endsWith(suffix)) { l << f } }; l }
+            // the known fusion of the nf-arriba test reads, as nf-arriba's test/test1.sh checks it: 2 split
+            // reads per side, tag Mitelman, a kinase domain in retained_protein_domains (searched in all lines)
+            def knownFusion = { File f ->
+                def lines = f.readLines()
+                def col = [:]; lines[0].replaceFirst('^#', '').split('\t').eachWithIndex { c, i -> col[c] = i }
+                lines.drop(1).any { line ->
+                    def c = line.split('\t')
+                    c[col.split_reads1] == '2' && c[col.split_reads2] == '2' && c[col.tags].contains('Mitelman') && c[col.retained_protein_domains].contains('kinase')
+                }
+            }
+            assertAll(
+                { assert workflow.success },
+                { assert found('.fusions.tsv').size() == 4 },
+                // Arriba's PDFs only (MultiQC writes PDF plots as well)
+                { assert found('.pdf').findAll { f -> f.parentFile.name == 'arriba' }.size() == 4 },
+                { assert found('_fusions_alignments.bam').size() == 4 },
+                { assert found('_virus_alignments.bam').size() == 4 },
+                // as nf-arriba's own test (test/test1.sh): the known fusion, and the virus NC_001357 is expressed
+                { assert found('.fusions.tsv').every { f -> knownFusion(f) } },
+                { assert found('.virus_expression.tsv').every { f -> f.text.contains('NC_001357') } }
+            )
+        }
+    }
+}

@@ -10,13 +10,12 @@ nextflow_pipeline {
     tag "stub"
     options "-stub"
 
-    test("stub - all tools, arriba standalone with viral genomes") {
+    test("stub - all tools, arriba with viral genomes") {
 
         when {
             params {
                 outdir       = "$outputDir"
                 skip_tools   = ""
-                arriba_mode  = "standalone"
                 run_kallisto = "unstranded"
             }
         }
@@ -58,7 +57,7 @@ nextflow_pipeline {
         }
     }
 
-    test("stub - arriba integrated with SOPHIA SVs") {
+    test("stub - arriba without viral genomes, with SOPHIA SVs") {
 
         when {
             params {
@@ -69,8 +68,9 @@ nextflow_pipeline {
                 }.join('\n') + '\n'
                 input       = ss.toString()
                 outdir      = "$outputDir"
-                skip_tools  = "kallisto,salmon,rsem"
-                arriba_mode = "integrated"
+                skip_tools    = "kallisto,salmon,rsem"
+                // no viral genomes: the Arriba alignment reuses the main STAR index
+                viral_contigs = false
             }
         }
 
@@ -82,8 +82,8 @@ nextflow_pipeline {
                 { assert path("${sample}/arriba/test_paired_tumor_rep1.fusions.tsv").exists() },
                 { assert path("${sample}/arriba/test_paired_tumor_rep1.pdf").exists() },
                 { assert !path("${sample}/arriba/test_paired_tumor_rep1.virus_expression.tsv").exists() },
-                // no second alignment in integrated mode
-                { assert !tasks.any { n -> n.contains('STAR_ARRIBA_WF') } },
+                { assert tasks.any { n -> n.contains('STAR_ARRIBA_WF:STAR_ALIGN') } },
+                { assert !tasks.any { n -> n.contains('STAR_GENOMEGENERATE_ARRIBA') } },
                 // SOPHIA SVs converted for the sample that has them only
                 { assert tasks.count { n -> n.contains('ARRIBA_SOPHIA_SVS') } == 1 },
                 { assert !tasks.any { n -> n.contains('SALMON') || n.contains('RSEM') || n.contains('KALLISTO') } }
@@ -203,7 +203,6 @@ nextflow_pipeline {
                 input       = ss.toString()
                 outdir      = "$outputDir"
                 skip_tools  = "kallisto"
-                arriba_mode = "standalone"
                 run_rsem    = true
                 adapters    = "none"
             }
@@ -219,7 +218,7 @@ nextflow_pipeline {
                 // the STAR BAM is sorted and duplicate marked again
                 { assert tasks.any { n -> n.contains('SAMTOOLS_SORT_ALIGNED (star_sample') } },
                 { assert path("${params.outdir}/star_sample/tumor/1/star_alignment/star_sample_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam").exists() },
-                // FASTQ made from both BAMs: FastQC, Salmon and standalone Arriba are on
+                // FASTQ made from both BAMs: FastQC, Salmon and Arriba are on
                 { assert tasks.count { n -> n.contains('SAMTOOLS_COLLATEFASTQ') } == 2 },
                 { assert tasks.any { n -> n.contains('SALMON_QUANT (star_sample') } },
                 { assert tasks.any { n -> n.contains('STAR_ARRIBA_WF:STAR_ALIGN (star_sample') } },

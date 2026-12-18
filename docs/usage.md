@@ -58,11 +58,10 @@ What happens with the files of the `bam` column is set with `--bam_input`:
 | `aligned` (default) | used as the alignment: STAR is skipped, the BAM is sorted and duplicate marked again (`sambamba markdup`), then counted and QC'ed like a new alignment | converted to FASTQ and re-aligned |
 | `realign` | converted to FASTQ and re-aligned | converted to FASTQ and re-aligned |
 
-FASTQ is made from a STAR BAM (`samtools collate \| samtools fastq`) only if FastQC, Salmon, Kallisto or standalone Arriba is switched on, and only these tools get it. A STAR BAM cannot give everything a new STAR run gives:
+FASTQ is made from a STAR BAM (`samtools collate \| samtools fastq`) only if FastQC, Salmon, Kallisto or Arriba is switched on, and only these tools get it. A STAR BAM cannot give everything a new STAR run gives:
 
 - RSEM (only with `--run_rsem`, see [RSEM](#rsem)) needs STAR's transcriptome BAM: give it in the `transcriptome_bam` column, otherwise RSEM is skipped for the sample.
 - Qualimap needs STAR's unsorted BAM and is skipped for the sample.
-- Arriba in `integrated` mode needs STAR's chimeric BAM and is skipped for the sample (`standalone` mode re-aligns from the FASTQ).
 
 A sample can have only one STAR BAM (merge lanes first); FASTQ and BAM rows cannot be mixed in one sample. With `--skip_tools star`, STAR BAMs are not used.
 
@@ -121,14 +120,13 @@ STAR's 3' adapter clipping (`--adapters truseq` by default, as in the original w
 
 ## Fusion detection with Arriba
 
-`--arriba_mode` selects how Arriba is run:
+Arriba runs as in [nf-arriba](https://github.com/DKFZ-ODCF/nf-arriba): a separate STAR alignment with the parameters recommended by Arriba (multimappers, chimeric alignments within the BAM), optionally against the genome plus RefSeq viral genomes. Outputs fusions, discarded fusions, fusion plots, fusion-supporting alignments and, with viral contigs, `virus_expression.tsv` and viral alignments. `--viral_contigs false` aligns without viral genomes and reuses the main STAR index.
 
-- `standalone` (default) — as [nf-arriba](https://github.com/DKFZ-ODCF/nf-arriba): a separate STAR alignment with the parameters recommended by Arriba (multimappers, chimeric alignments within the BAM), optionally against the genome plus RefSeq viral genomes. Outputs fusions, discarded fusions, fusion plots, fusion-supporting alignments and, with viral contigs, `virus_expression.tsv` and viral alignments. `--viral_contigs false` aligns without viral genomes and reuses the main STAR index.
-- `integrated` — as the Roddy RNAseqWorkflow: Arriba runs on the main alignment and its chimeric BAM (`-x <id>_STAR.Aligned.sortedByCoord.out_markdup.bam -c <id>_STAR.Chimeric.out_sorted_markdup.bam`). No second alignment, no viral detection. The main alignment uses the ODCF chimeric settings (`--chimSegmentMin 15 --chimJunctionOverhangMin 15`, chimeric reads in a separate file), not the Arriba-recommended ones of `standalone` mode (`--chimSegmentMin 10 --chimJunctionOverhangMin 10`, chimeric reads within the BAM), so short or weakly supported fusions can be missed: the known fusion of the nf-arriba test reads (BCR-ABL1) is found in `standalone` mode but is discarded in `integrated` mode.
+RNAseqWorkflow ran Arriba on the main alignment and its chimeric BAM instead. This pipeline does not: the main alignment uses the ODCF chimeric settings (`--chimSegmentMin 15 --chimJunctionOverhangMin 15`), with which short or weakly supported fusions are missed (the known fusion of the nf-arriba test reads, BCR-ABL1, was discarded that way). The chimeric BAM of the main alignment is still written, as in RNAseqWorkflow.
 
 ## Selecting tools
 
-`--skip_tools` takes a comma-separated list of: `fastqc`, `star`, `qc` (all alignment QC), `fingerprinting`, `rnaseqc`, `qualimap`, `rustqc`, `qcjson`, `featurecounts`, `dexseq`, `arriba`, `rsem`, `salmon`, `kallisto`. Without `star`, only FastQC, Salmon, Kallisto and standalone Arriba run.
+`--skip_tools` takes a comma-separated list of: `fastqc`, `star`, `qc` (all alignment QC), `fingerprinting`, `rnaseqc`, `qualimap`, `rustqc`, `qcjson`, `featurecounts`, `dexseq`, `arriba`, `rsem`, `salmon`, `kallisto`. Without `star`, only FastQC, Salmon, Kallisto and Arriba run.
 
 Kallisto runs once per entry of `--run_kallisto` (`unstranded`, `forward`, `reverse`; results in `kallisto_un`, `kallisto_fr`, `kallisto_rf`). Single-end samples need `--kallisto_fragment_length` and `--kallisto_fragment_length_sd`.
 
@@ -152,7 +150,7 @@ All differences in behaviour and results are listed in [differences to the origi
 | `ARRIBA_CYTOBANDS` | `--arriba_cytobands` |
 | `fingerprintingSitesFile` | `--fingerprinting_sites` |
 | `ADAPTER_SEQ`, `STAR_PARAMS_CLIP` | `--adapters` (`truseq`, `truseq_dname`, `truseq_srna`, `truseq_ribo`, `nextera`, `nextera_mp`, `none`; default `truseq`), `--clip3pAdapterSeq_R1/_R2` for custom sequences |
-| `RUN_*` switches | `--skip_tools`, `--run_kallisto`, `--arriba_mode` |
+| `RUN_*` switches | `--skip_tools`, `--run_kallisto` |
 | `useSingleEndProcessing` | detected per sample from the samplesheet |
 
 ## Tests
@@ -163,15 +161,33 @@ All differences in behaviour and results are listed in [differences to the origi
 | Pipeline stub tests (`tests/stub.nf.test`): every scenario (both Arriba modes, SOPHIA SVs, BAM input, STAR skipped, single-end Kallisto, `--references given`) | nf-core test FASTQs, no tools run | GitHub CI, laptop | `nf-test test tests/stub.nf.test --profile +docker` |
 | BAM input with real tools (`tests/bam_input.nf.test`): a STAR BAM of this pipeline (`tests/data/bam`) used as the alignment | `tests/data/bam/test_paired_tumor_rep1_STAR.bam` | GitHub CI | `nf-test test tests/bam_input.nf.test --profile +singularity` |
 | Pipeline test (`tests/default.nf.test`), real tools | nf-core chr22 test data (`-profile test`) | GitHub CI, laptop | `nf-test test tests/default.nf.test --profile +docker` |
-| Cluster tests (`tests/cluster/`), real tools on ODCF GRCh38 references | expression part: ENCODE GM12878 subsample (`tests/cluster/prepare_gm12878.sh`); Arriba part: nf-arriba test reads in `tests/data/arriba`; references under `/omics` | DKFZ cluster only, never in CI | `nf-test test --config nf-test.cluster.config --profile +singularity` |
+| Cluster tests (`tests/cluster/`), real tools on ODCF GRCh38 references (profile `dkfz_cluster_hg38`) | expression part: ENCODE GM12878 subsample (`tests/cluster/prepare_gm12878.sh`); Arriba part: nf-arriba test reads in `tests/data/arriba`; references under `/omics` | DKFZ cluster only, never in CI | `nf-test test --config nf-test.cluster.config --profile +singularity` |
 
-The cluster tests are split in two profiles:
+### DKFZ cluster profiles
 
-- `test_cluster`: alignment, QC, featureCounts/DEXSeq and the FPKM/TPM tables on real-sized public data, ENCODE GM12878 (lymphoblastoid cell line, run SRR3192657, paired-end, strand-specific). Download it once with `bash tests/cluster/prepare_gm12878.sh [OUTDIR] [N] [BYTES]`: it downloads the start of both FASTQ files (BYTES, default 500 MB each, continuing after broken connections) and takes the first 3 x N read pairs (default N = 1,000,000) into two paired-end lanes of sample `GM12878` and a single-end sample `GM12878_SE`, and writes `samplesheet.csv` with absolute paths. The default OUTDIR is the path the profile reads (`/omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657`); with another OUTDIR, pass `--input <OUTDIR>/samplesheet.csv`.
-- BAM input on real-sized data, `tests/cluster/bam_input.nf.test`: the GM12878 STAR BAM of a `test_cluster` run (`tests/cluster/samplesheet_bam_input.csv`), copied once next to the GM12878 FASTQs:
+As in the other DKFZ nf workflows, `conf/dkfz_internal/` holds complete configurations for the DKFZ cluster: jobs go to LSF, Singularity binds `/omics`, and the ODCF references of RNAseqWorkflow are set. Each profile also points to a test samplesheet; give your own `--input` for real data.
+
+| Profile | References | Tools |
+| ------- | ---------- | ----- |
+| `dkfz_cluster_hg38` | as RNAseqWorkflow's `analysisRNAseqGRCh38.xml`: `GRCh38_decoy_ebv_phiX` (`by-species`), GENCODE v39, STAR 2.7.10a index, fingerprinting sites. Arriba: nf-arriba 0.4.0 references (GRCh38 + viral genomes, GENCODE 38, Arriba v2.4.0 files) | RNAseqWorkflow defaults: no Kallisto (the ODCF Kallisto 0.46 index does not work with Kallisto 0.51), no Salmon; Arriba with viral genomes |
+| `dkfz_cluster_hg37` | as `analysisRNAseq.xml`: `hs37d5_PhiX`, GENCODE 19, fingerprinting sites. The ODCF STAR index is from STAR 2.5.2b, which STAR 2.7.10a cannot read: the index is built once (reuse it with `-params-file <outdir>/genome/references.yaml`). Arriba: ODCF Arriba v2.2.1 files; no prepared hs37d5 viral references are known, so the RefSeq viral genomes are downloaded and the Arriba STAR index is built once | as `dkfz_cluster_hg38` |
+| `dkfz_arriba_hg38` | add to `dkfz_cluster_hg38`: Arriba test input (nf-arriba test reads) | Arriba only (counting and QC skipped) |
+| `dkfz_arriba_hg37` | add to `dkfz_cluster_hg37`: Arriba test input | Arriba only |
+
+```bash
+nextflow run . -profile dkfz_cluster_hg38,singularity --outdir results_hg38
+nextflow run . -profile dkfz_cluster_hg38,dkfz_arriba_hg38,singularity --outdir results_hg38_arriba
+nextflow run . -profile dkfz_cluster_hg37,singularity --outdir results_hg37
+```
+
+Test data, prepared once with `bash tests/cluster/prepare_gm12878.sh [OUTDIR] [N] [BYTES] [M]`:
+
+- ENCODE GM12878 (lymphoblastoid cell line, run SRR3192657, paired-end, strand-specific): the script downloads the start of both FASTQ files (BYTES, default 500 MB each, continuing after broken connections) and takes the first 3 x N read pairs (default N = 1,000,000) into two paired-end lanes of sample `GM12878` and a single-end sample `GM12878_SE` (`samplesheet.csv`, used by `dkfz_cluster_hg38/hg37`). The default OUTDIR is the path the profiles read (`/omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657`); with another OUTDIR, pass `--input <OUTDIR>/samplesheet.csv`.
+- Arriba: the nf-arriba test reads alone (one known fusion, the virus NC_001357), in the four cases of nf-arriba's test: paired-end and single-end, each from one file and from two lanes (`samplesheet_arriba.csv`, used by `dkfz_arriba_hg38/hg37`).
+- BAM input, `tests/cluster/bam_input.nf.test`: the GM12878 STAR BAM of a `dkfz_cluster_hg38` run (`tests/cluster/samplesheet_bam_input.csv`), copied once next to the GM12878 FASTQs:
   `cp results_cluster/GM12878/control/1/star_alignment/GM12878_control_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam /omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657/GM12878_control_rep1_STAR.bam`
-- `test_cluster_arriba`: Arriba on the nf-arriba test reads (one known fusion, the virus NC_001357) plus a lane of GM12878 reads per sample: Arriba needs ordinary reads besides the fusion reads, and GM12878 adds a real-data check (EBV-transformed cell line: Epstein-Barr virus expression in standalone mode). `prepare_gm12878.sh` writes its `samplesheet_arriba.csv` (fourth argument M: GM12878 reads per sample, default 200,000; complete GM12878 files are not downloaded again). Counting and QC are skipped there; they are tested with `test_cluster`.
-- Both cluster profiles let the local executor use at most 64 GB at a time, so only one STAR alignment (40 GB) runs at once on the worker node.
+
+The cluster nf-tests (all: `nf-test test --config nf-test.cluster.config --profile +singularity`; one file, e.g. Arriba only: `nf-test test tests/cluster/arriba.nf.test --config nf-test.cluster.config --profile +singularity`; files: `default.nf.test` GM12878, `arriba.nf.test`, `bam_input.nf.test`) use the references and test data of `dkfz_cluster_hg38`, but do not submit to LSF: `tests/cluster/nextflow.config` runs them on the node where nf-test is started (local executor, at most 64 GB at a time, one STAR alignment at a time).
 
 `nf-test.config` ignores `tests/cluster/`, so GitHub CI never picks up the cluster tests. Snapshots of the unit tests contain only data outputs (no tool versions), so they do not change when a container is updated.
 

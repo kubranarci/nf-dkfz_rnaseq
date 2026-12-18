@@ -32,9 +32,9 @@ Results are written per sample to `<outdir>/<sample>/<status>/<replica>/`, with 
     ├── <id>.fusions.discarded.tsv
     ├── <id>.pdf                    fusion plots
     ├── <id>_fusions_alignments.bam fusion-supporting alignments
-    ├── <id>.virus_expression.tsv   standalone mode with viral contigs
-    └── <id>_virus_alignments.bam   standalone mode with viral contigs
-star_arriba_alignment/              standalone mode: STAR logs of the Arriba alignment (<id>_STAR_ARRIBA.*)
+    ├── <id>.virus_expression.tsv   with viral contigs
+    └── <id>_virus_alignments.bam   with viral contigs
+star_arriba_alignment/              STAR logs of the Arriba alignment (<id>_STAR_ARRIBA.*)
 ```
 
 ### featureCounts FPKM/TPM tables
@@ -44,7 +44,7 @@ Produced by the DKFZ scripts `featureCounts_2_FpkmTpm.pl` / `featureCountsDexseq
 ## Reference files
 
 - `genome/`: derived annotation files (`*.fai`, `*.chrXYMT.rRNA.gtf`, `*.dexseq.gff`, `*.collapsed.gtf`, `*.transcripts.fasta`) and `references.yaml` (all references of the run, for `-params-file`)
-- `indexes/`: STAR (`star/<genome>_<sjdbOverhang>`), standalone Arriba STAR index (`star_arriba`), Salmon, Kallisto, RSEM indices built by the pipeline; `arriba/`: downloaded Arriba database files and the genome with viral genomes
+- `indexes/`: STAR (`star/<genome>_<sjdbOverhang>`), Arriba STAR index (`star_arriba`), Salmon, Kallisto, RSEM indices built by the pipeline; `arriba/`: downloaded Arriba database files and the genome with viral genomes
 
 Pass them back in (`--fai`, `--gencode_exclude`, `--gencode_dexseq`, `--rnaseqc_gtf`, `--transcriptome`, `--star`, ...) to skip the preparation on the next run.
 

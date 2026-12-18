@@ -2,7 +2,7 @@
 // ARRIBA_REFERENCES
 //
 // Arriba database files (blacklist, known fusions, protein domains, cytobands) and, for the
-// standalone mode with viral detection, the RefSeq viral genomes. Every file given as a
+// viral detection, the RefSeq viral genomes. Every file given as a
 // parameter is used as is; only the missing ones are taken from the Arriba release
 // (ARRIBA_DOWNLOAD, needs --genome GRCh38/GRCh37/GRCm38/GRCm39 and internet access).
 //
@@ -12,7 +12,7 @@ include { GUNZIP as GUNZIP_VIRAL   } from '../../../modules/nf-core/gunzip/main'
 
 workflow ARRIBA_REFERENCES {
     take:
-    need_viral_genome   // boolean: standalone mode with viral contigs and no --fasta_with_virus
+    need_viral_genome   // boolean: viral contigs and no --fasta_with_virus
 
     main:
 

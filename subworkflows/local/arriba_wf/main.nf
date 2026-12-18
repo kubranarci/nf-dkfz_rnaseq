@@ -1,14 +1,10 @@
 //
 // ARRIBA_WF
 //
-// Fusion calling with Arriba in one of two modes (--arriba_mode):
+// Fusion calling with Arriba as DKFZ-ODCF/nf-arriba: Arriba on its own STAR alignment
+// (STAR_ARRIBA_WF), optionally with viral genomes (virus expression + viral alignments).
 //
-//   integrated  DKFZ-ODCF/RNAseqWorkflow: Arriba on the main STAR alignment
-//               (-x and -c: the duplicate marked main and chimeric BAMs of STAR_WF). No extra alignment.
-//   standalone  DKFZ-ODCF/nf-arriba: Arriba on its own STAR alignment (STAR_ARRIBA_WF),
-//               optionally with viral genomes (virus expression + viral alignments).
-//
-// Both: known fusions (-k/-t), blacklist (-b), protein domains (-p), optional SOPHIA SVs (-d),
+// Known fusions (-k/-t), blacklist (-b), protein domains (-p), optional SOPHIA SVs (-d),
 // fusion-supporting alignments and fusion plots (draw_fusions.R with alignments, cytobands,
 // protein domains).
 //
@@ -23,15 +19,14 @@ include { ARRIBA_FUSION_ALIGNMENTS } from '../../../modules/local/arriba/fusion_
 
 workflow ARRIBA_WF {
     take:
-    alignments          // channel: integrated: [ val(meta), bam, bai, chimeric_bam ]  standalone: [ val(meta), unsorted_bam ]
+    alignments          // channel: [ val(meta), unsorted_bam ]
     fasta               // channel: [ val(meta), fasta ]  reference of the alignments
     gtf                 // channel: [ val(meta), gtf ]
     blacklist           // channel: path or []
     known_fusions       // channel: path or []
     cytobands           // channel: path or []
     protein_domains     // channel: path or []
-    mode                // string : 'integrated' or 'standalone'
-    use_viral           // boolean: viral contigs in the reference (standalone only)
+    use_viral           // boolean: viral contigs in the reference
 
     main:
 
@@ -39,20 +34,16 @@ workflow ARRIBA_WF {
     multiqc_files = channel.empty()
 
     //
-    // Alignments: [ meta, bam, bai, chimeric or [] ]
+    // Alignments: [ meta, bam, bai, [] ] (no separate chimeric BAM: chimeric reads are within the BAM)
     //
-    if (mode == 'standalone') {
-        SAMTOOLS_SORT(
-            alignments,
-            fasta,
-            'bai'
-        )
-        ch_alignments = SAMTOOLS_SORT.out.bam
-            .join(SAMTOOLS_SORT.out.bai)
-            .map { meta, bam, bai -> [ meta, bam, bai, [] ] }
-    } else {
-        ch_alignments = alignments
-    }
+    SAMTOOLS_SORT(
+        alignments,
+        fasta,
+        'bai'
+    )
+    ch_alignments = SAMTOOLS_SORT.out.bam
+        .join(SAMTOOLS_SORT.out.bai)
+        .map { meta, bam, bai -> [ meta, bam, bai, [] ] }
 
     //
     // Optional SOPHIA structural variants (samplesheet column 'sophia_svs')
@@ -84,7 +75,7 @@ workflow ARRIBA_WF {
     //
     // Viral expression and alignments (nf-arriba)
     //
-    if (mode == 'standalone' && use_viral) {
+    if (use_viral) {
         ARRIBA_QUANTIFY_VIRUS(
             ch_bam,
             params.viral_contigs

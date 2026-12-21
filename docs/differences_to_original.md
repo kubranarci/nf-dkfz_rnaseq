@@ -37,7 +37,7 @@ Each difference is tagged:
 | Duplicates, flagstat, md5 | sambamba 0.6.5 | – | sambamba 1.0.1 | Same |
 | RNA-SeQC | 1.1.8, `GENE_MODELS_NOGENE` | – | 2.4.2, collapsed gene model | Changed (results) |
 | QC JSON | `qcJson` | – | `qcJson.pl`, reads RNA-SeQC 1 and 2 | Changed (technical) |
-| Qualimap | off by default | – | on by default, non-strand-specific as before | Changed (technical) |
+| Qualimap | off by default | – | replaced by RustQC, which reimplements Qualimap rnaseq; on by default | Changed (results) |
 | Fingerprinting | `bsnp.py` (Python 2) | – | `bsnp.py` (Python 3), base-quality filter active | Fixed in original |
 | featureCounts + FPKM/TPM | subread 1.6.5, `-s 0/1/2` | – | subread 2.0.6, `-s 0/1/2`, `--countReadPairs` | Same (see entry) |
 | DEXSeq exon counts | subread 1.6.5 | – | subread 2.0.6 | Same |
@@ -61,7 +61,7 @@ RNAseqWorkflow switched the whole run with `useSingleEndProcessing=true`. This p
 
 ### 1.3 BAM input — Changed (technical) / Added
 
-nf-arriba accepted one BAM file and re-aligned it, reading it with `bin/bam_file_reader.sh` (`samtools collate`, singletons and invalid flags dropped, secondary/supplementary alignments removed, SAM tags removed). This pipeline accepts a `bam` column for every sample. With `--bam_input aligned` (default) a BAM aligned with STAR is used as the alignment: the STAR run is skipped and the BAM is sorted and duplicate marked again; RSEM needs the `transcriptome_bam` column, and Qualimap is skipped for such samples (no unsorted BAM). Any other BAM, and every BAM with `--bam_input realign`, is converted with `samtools collate | samtools fastq` (secondary and supplementary alignments dropped, singletons written to a separate file that is not used) and re-aligned, as nf-arriba did. From a STAR BAM, FASTQ is only made for FastQC, Salmon, Kallisto and Arriba. Several BAMs per sample are allowed for re-alignment (one per row), one for a STAR BAM. RNAseqWorkflow had no BAM input.
+nf-arriba accepted one BAM file and re-aligned it, reading it with `bin/bam_file_reader.sh` (`samtools collate`, singletons and invalid flags dropped, secondary/supplementary alignments removed, SAM tags removed). This pipeline accepts a `bam` column for every sample. With `--bam_input aligned` (default) a BAM aligned with STAR is used as the alignment: the STAR run is skipped and the BAM is sorted and duplicate marked again; RSEM needs the `transcriptome_bam` column Any other BAM, and every BAM with `--bam_input realign`, is converted with `samtools collate | samtools fastq` (secondary and supplementary alignments dropped, singletons written to a separate file that is not used) and re-aligned, as nf-arriba did. From a STAR BAM, FASTQ is only made for FastQC, Salmon, Kallisto and Arriba. Several BAMs per sample are allowed for re-alignment (one per row), one for a STAR BAM. RNAseqWorkflow had no BAM input.
 
 ## 2. Reference files
 
@@ -226,9 +226,9 @@ The original started RNA-SeQC twice per sample into the same directory: once ins
 
 **Effect:** the reference/alternative allele counts in `<id>.bsnp.txt` can be lower than in a Roddy run on the same BAM, because low-quality bases are no longer counted. Allele frequencies of well-covered SNPs are expected to stay close; positions covered only by low-quality bases can change from covered to not covered. Compare fingerprints across both pipelines with care.
 
-### 4.4 Qualimap — Changed (results)
+### 4.4 Qualimap — replaced by RustQC, Changed (results)
 
-The original had Qualimap off by default (`RUN_QUALIMAP=false`) and ran it non-strand-specific (`-s -pe` on the unsorted BAM). This pipeline runs it by default (switch off with `--skip_tools qualimap`), on the same unsorted BAM, also non-strand-specific. Version 2.3 instead of 2.2.1.
+The original had Qualimap off by default (`RUN_QUALIMAP=false`) and ran Qualimap 2.2.1 `rnaseq` non-strand-specific (`-s -pe`) on the unsorted BAM. This pipeline gets the Qualimap rnaseq metrics from RustQC (4.6), which reimplements Qualimap rnaseq: on by default, non-strand-specific as before, but on the duplicate-marked, coordinate-sorted BAM and from a different implementation, so the numbers can differ from a Qualimap run. Output: `rustqc/qualimap/`, and the Qualimap section of the MultiQC report. There is no Qualimap container or `--skip_tools qualimap` any more; `--skip_tools rustqc` switches it off. STAR still writes the unsorted BAM (`--outSAMtype BAM Unsorted SortedByCoordinate`, as in the original), but nothing uses or publishes it now.
 
 ### 4.5 Flagstat — Same
 
@@ -236,7 +236,18 @@ sambamba flagstat on the duplicate-marked main BAM, as in the original.
 
 ### 4.6 RustQC — Added
 
-Runs non-strand-specific (`--stranded unstranded`): the original sets no library strandedness. Its duplicate-flag check is switched off (`--skip-dup-check`): the BAM is always duplicate marked by sambamba first, and the check fails on libraries without any duplicates.
+RustQC 0.2.1 (`rustqc rna`) reads the duplicate-marked, coordinate-sorted BAM once and writes the results of several QC tools that it reimplements. All of them are published under `<sample>/<status>/<replica>/rustqc/`:
+
+| RustQC module | Reimplements | Output folder | In MultiQC |
+| ------------- | ------------ | ------------- | ---------- |
+| dupRadar | dupRadar (duplication rate against expression) | `dupradar/` | yes |
+| featureCounts | featureCounts gene counts with biotype summary | `featurecounts/` | yes (QC only; the DKFZ FPKM/TPM tables come from the real featureCounts, section 5) |
+| RSeQC | 8 RSeQC tools: bam_stat, infer_experiment, read_duplication, read_distribution, junction_annotation, junction_saturation, inner_distance, TIN | `rseqc/` | yes |
+| preseq | preseq library complexity | `preseq/` | yes |
+| samtools | samtools stats | `samtools/` | yes |
+| Qualimap | Qualimap rnaseq (replaces Qualimap, 4.4) | `qualimap/` | yes |
+
+None of these tools ran in the original, except Qualimap (off by default). RustQC runs non-strand-specific (`--stranded unstranded`): the original sets no library strandedness. Its duplicate-flag check is switched off (`--skip-dup-check`): the BAM is always duplicate marked by sambamba first, and the check fails on libraries without any duplicates.
 
 ## 5. featureCounts and FPKM/TPM tables
 
@@ -353,7 +364,7 @@ All Arriba modules are kept in `modules/local/arriba/`: `arriba`, `download` and
 | sambamba | 0.6.5 | – | 1.0.1 |
 | subread (featureCounts) | 1.6.5 | – | 2.0.6 |
 | RNA-SeQC | 1.1.8 | – | 2.4.2 |
-| Qualimap | 2.2.1 | – | 2.3 |
+| Qualimap | 2.2.1 | – | – (reimplemented by RustQC 0.2.1) |
 | Kallisto | 0.46.0 | – | 0.51.1 |
 | Arriba | 2.2.1 | 2.4.0 | 2.5.1 (database download: 2.5.0 release files) |
 | Python (bsnp.py, DEXSeq annotation) | 2.7.9 | – | 3.x (pysam 0.22.0; HTSeq 2.1.2 / Python 3.13) |
@@ -386,7 +397,7 @@ The exact versions of every run are in `pipeline_info/rnaseqprofiling_software_m
 | `env_dump.txt` per job | `.command.*` files in the work directory and `pipeline_info/` |
 | Selection of the STAR index by read length (`GENOME_STAR_INDEX_50/100/200`) | Replaced by automatic `--sjdbOverhang` (3.6) |
 | nf-arriba `--memory` / `--threads` | Nextflow resource configuration |
-| TODO (b) of `rnaseq_processing.sh`: determine the library strandedness | Open, as in the original: no cutoff decided yet. All three featureCounts strand settings are written; RustQC, Qualimap and RSEM run non-strand-specific |
+| TODO (b) of `rnaseq_processing.sh`: determine the library strandedness | Open, as in the original: no cutoff decided yet. All three featureCounts strand settings are written; RustQC and RSEM run non-strand-specific |
 
 ## 11. Checklist for comparing with old Roddy results
 

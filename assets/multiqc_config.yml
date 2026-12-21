@@ -35,7 +35,8 @@ module_order:
   - kallisto
   - featureCounts
   - arriba
-  - qualimap
+  - qualimap   # from RustQC
+  - preseq     # from RustQC
   - rnaseqc
   - samtools
   - rustqc

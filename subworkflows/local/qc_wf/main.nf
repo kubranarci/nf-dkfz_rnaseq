@@ -4,18 +4,16 @@
 
 include { FINGERPRINTING    } from '../../../modules/local/fingerprinting/main'
 include { RNASEQC           } from '../../../modules/local/rnaseqc/main'
-include { QUALIMAP_RNASEQ   } from '../../../modules/nf-core/qualimap/rnaseq/main'
 include { QC_JSON           } from '../../../modules/local/qc_json/main'
 include { RUSTQC            } from '../../../modules/nf-core/rustqc/main'
 include { isSkipped         } from '../utils_nfcore_rnaseqprofiling_pipeline'
 workflow QC_WF {
     take:
     ch_star_sorted_mkdup_bam     // channel: [val(meta), bam, bai ]
-    ch_star_unsorted_bam         // channel: [val(meta), bam, bai] 
     fasta                        // channel: [val(meta), fasta]
     fai                          // channel: [val(meta), fai]
     fingerprinting               // channel: bed
-    gtf                          // channel: [val(meta), gtf]       GENCODE annotation (Qualimap, RustQC)
+    gtf                          // channel: [val(meta), gtf]       GENCODE annotation (RustQC)
     rnaseqc_gtf                  // channel: [val(meta), gtf]       collapsed gene model (RNA-SeQC 2)
     flagstat                     // channel: [val(meta), txt]
 
@@ -50,17 +48,6 @@ workflow QC_WF {
         ch_rnaseqc_metrics = RNASEQC.out.metrics
     }
 
-    if (isSkipped("qualimap")){
-        log.info "Skipping Qualimap as requested with --skip_tools."
-    }else{
-        QUALIMAP_RNASEQ(
-            ch_star_unsorted_bam,
-            gtf
-        )
-        versions = versions.mix(QUALIMAP_RNASEQ.out.versions)  
-        multiqc_files = multiqc_files.mix(QUALIMAP_RNASEQ.out.results)
-    }
-
     if (isSkipped("qcjson")){
         log.info "Skipping the QC JSON report as requested with --skip_tools."
     }else if (isSkipped("rnaseqc")){
@@ -81,6 +68,7 @@ workflow QC_WF {
     if (isSkipped("rustqc")){
         log.info "Skipping RustQC as requested with --skip_tools."
     }else{
+        // RustQC also gives the Qualimap rnaseq metrics (the pipeline runs no separate Qualimap)
         RUSTQC(
             ch_star_sorted_mkdup_bam,
             gtf
@@ -89,6 +77,7 @@ workflow QC_WF {
                                         RUSTQC.out.samtools, 
                                         RUSTQC.out.featurecounts,
                                         RUSTQC.out.qualimap,
+                                        RUSTQC.out.preseq,
                                         RUSTQC.out.rseqc)
     }    
 

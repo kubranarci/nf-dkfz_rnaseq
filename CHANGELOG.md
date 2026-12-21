@@ -49,6 +49,8 @@ Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING
 ### `Dependencies`
 
 - nf-core modules added: `samtools/faidx`, `samtools/collatefastq`, `gffread`, `md5sum`; unused `rseqc/inferexperiment` removed
+- `qualimap/rnaseq` replaced by RustQC's Qualimap rnaseq reimplementation (`rustqc/qualimap/`, Qualimap section of MultiQC); `--skip_tools qualimap` no longer exists, use `--skip_tools rustqc`
+- RustQC's preseq results are added to the MultiQC report
 - All Arriba modules in `modules/local/arriba/`; `arriba/arriba`, `arriba/download`, `arriba/visualisation` taken over from nf-core/modules (no longer in `modules.json`), `arriba/arriba` with the `-d`/`-t` fix
 
 ### `Deprecated`

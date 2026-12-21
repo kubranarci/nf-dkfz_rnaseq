@@ -145,7 +145,6 @@ workflow RNASEQPROFILING {
     //
     def run_star = !isSkipped("star")
     ch_mkdup_bam      = channel.empty()
-    ch_unsorted_bam   = channel.empty()
     ch_transcript_bam = channel.empty()
     ch_flagstat       = channel.empty()
 
@@ -163,16 +162,10 @@ workflow RNASEQPROFILING {
         ch_versions = ch_versions.mix(STAR_WF.out.versions)
 
         ch_mkdup_bam       = STAR_WF.out.ch_star_sorted_mkdup_bam
-        ch_unsorted_bam    = STAR_WF.out.ch_star_unsorted_bam
         ch_transcript_bam  = STAR_WF.out.ch_star_transcripts.mix(ch_star_bam_transcriptome)
         ch_flagstat        = STAR_WF.out.flagstat
 
         // what a STAR BAM given in the samplesheet cannot provide
-        ch_star_bam.subscribe { meta, _bam ->
-            if (!isSkipped('qc') && !isSkipped('qualimap')) {
-                log.warn "${meta.id}: Qualimap skipped: it needs STAR's unsorted BAM, which a given STAR BAM does not include."
-            }
-        }
         ch_bam_by_aligner.star.subscribe { meta, _bams ->
             if (rsemEnabled() && !meta.transcriptome_bam) {
                 log.warn "${meta.id}: RSEM skipped: give STAR's transcriptome BAM in the 'transcriptome_bam' column to run it."
@@ -183,11 +176,10 @@ workflow RNASEQPROFILING {
     if (!run_star) {
         // reported above
     } else if (isSkipped("qc")) {
-        log.info "Skipping all alignment QC (fingerprinting, RNA-SeQC, Qualimap, RustQC, QC JSON) as requested with --skip_tools."
+        log.info "Skipping all alignment QC (fingerprinting, RNA-SeQC, RustQC, QC JSON) as requested with --skip_tools."
     } else {
         QC_WF(
             ch_mkdup_bam,
-            ch_unsorted_bam,
             fasta_ch,
             fai_ch,
             fingerprinting_sites_ch,

@@ -16,9 +16,15 @@ Results are written per sample to `<outdir>/<sample>/<status>/<replica>/`, with 
 ├── qc/
 │   ├── <id>_qualitycontrol.json    flagstat + RNA-SeQC metrics (same keys as the Roddy workflow)
 │   ├── <id>.bsnp.txt               fingerprinting (with --fingerprinting_sites)
-│   ├── rnaseqc/                    RNA-SeQC 2
-│   └── qualimap/                   Qualimap rnaseq
-├── rustqc/                         RustQC (dupRadar, RSeQC, Qualimap, preseq equivalents)
+│   └── rnaseqc/                    RNA-SeQC 2
+├── rustqc/                         RustQC reimplementations, on the duplicate-marked BAM:
+│   ├── dupradar/                   dupRadar
+│   ├── featurecounts/              featureCounts (QC only, not the FPKM/TPM tables)
+│   ├── rseqc/                      RSeQC: bam_stat, infer_experiment, read_duplication, read_distribution,
+│   │                               junction_annotation, junction_saturation, inner_distance, TIN
+│   ├── preseq/                     preseq
+│   ├── samtools/                   samtools stats
+│   └── qualimap/                   Qualimap rnaseq (replaces the separate Qualimap)
 ├── featurecounts/
 │   ├── plain/<id>.fpkm_tpm.featureCounts.tsv            gene counts, FPKM, TPM (s0/s1/s2)
 │   ├── plain/<id>.fpkm_tpm.featureCounts_raw.tgz        raw featureCounts output

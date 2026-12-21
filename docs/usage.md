@@ -4,7 +4,7 @@
 
 ## Introduction
 
-nf-rnaseqprofiling is a Nextflow port of the DKFZ/ODCF Roddy [RNAseqWorkflow](https://github.com/DKFZ-ODCF/RNAseqWorkflow) and of [nf-arriba](https://github.com/DKFZ-ODCF/nf-arriba). It reproduces their processing (STAR 2-pass alignment, duplicate marking, RNA-SeQC/flagstat QC JSON, featureCounts with the DKFZ FPKM/TPM tables, DEXSeq exon counts, Kallisto, Arriba fusion calling, fingerprinting) and adds Salmon, RSEM, Qualimap and RustQC and automatic reference preparation.
+nf-rnaseqprofiling is a Nextflow port of the DKFZ/ODCF Roddy [RNAseqWorkflow](https://github.com/DKFZ-ODCF/RNAseqWorkflow) and of [nf-arriba](https://github.com/DKFZ-ODCF/nf-arriba). It reproduces their processing (STAR 2-pass alignment, duplicate marking, RNA-SeQC/flagstat QC JSON, featureCounts with the DKFZ FPKM/TPM tables, DEXSeq exon counts, Kallisto, Arriba fusion calling, fingerprinting) and adds Salmon, RSEM and RustQC (which also gives the Qualimap rnaseq metrics) and automatic reference preparation.
 
 ## Samplesheet input
 
@@ -61,7 +61,6 @@ What happens with the files of the `bam` column is set with `--bam_input`:
 FASTQ is made from a STAR BAM (`samtools collate \| samtools fastq`) only if FastQC, Salmon, Kallisto or Arriba is switched on, and only these tools get it. A STAR BAM cannot give everything a new STAR run gives:
 
 - RSEM (only with `--run_rsem`, see [RSEM](#rsem)) needs STAR's transcriptome BAM: give it in the `transcriptome_bam` column, otherwise RSEM is skipped for the sample.
-- Qualimap needs STAR's unsorted BAM and is skipped for the sample.
 
 A sample can have only one STAR BAM (merge lanes first); FASTQ and BAM rows cannot be mixed in one sample. With `--skip_tools star`, STAR BAMs are not used.
 
@@ -110,7 +109,7 @@ STAR clips 3' adapters as in the original workflow. Choose the library kit with 
 
 ## Strandedness
 
-As in the original workflow, the library strandedness is not set or detected. featureCounts produces all three strand settings (`*_unstranded`, `*_stranded`, `*_reverse_stranded` columns; TruSeq stranded libraries: `*_reverse_stranded`), and Kallisto runs once per entry of `--run_kallisto`. RustQC, Qualimap and RSEM run non-strand-specific. The sense rates in the QC JSON (`end1PercentageSense`, `end2PercentageSense`) show how a library is stranded.
+As in the original workflow, the library strandedness is not set or detected. featureCounts produces all three strand settings (`*_unstranded`, `*_stranded`, `*_reverse_stranded` columns; TruSeq stranded libraries: `*_reverse_stranded`), and Kallisto runs once per entry of `--run_kallisto`. RustQC and RSEM run non-strand-specific. The sense rates in the QC JSON (`end1PercentageSense`, `end2PercentageSense`) show how a library is stranded.
 
 ## RSEM
 
@@ -126,7 +125,7 @@ RNAseqWorkflow ran Arriba on the main alignment and its chimeric BAM instead. Th
 
 ## Selecting tools
 
-`--skip_tools` takes a comma-separated list of: `fastqc`, `star`, `qc` (all alignment QC), `fingerprinting`, `rnaseqc`, `qualimap`, `rustqc`, `qcjson`, `featurecounts`, `dexseq`, `arriba`, `rsem`, `salmon`, `kallisto`. Without `star`, only FastQC, Salmon, Kallisto and Arriba run.
+`--skip_tools` takes a comma-separated list of: `fastqc`, `star`, `qc` (all alignment QC), `fingerprinting`, `rnaseqc`, `rustqc`, `qcjson`, `featurecounts`, `dexseq`, `arriba`, `rsem`, `salmon`, `kallisto`. Without `star`, only FastQC, Salmon, Kallisto and Arriba run.
 
 Kallisto runs once per entry of `--run_kallisto` (`unstranded`, `forward`, `reverse`; results in `kallisto_un`, `kallisto_fr`, `kallisto_rf`). Single-end samples need `--kallisto_fragment_length` and `--kallisto_fragment_length_sd`.
 

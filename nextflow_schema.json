@@ -34,9 +34,9 @@
                 },
                 "skip_tools": {
                     "type": "string",
-                    "description": "Comma-separated list of tools to skip: fastqc, star, qc, fingerprinting, rnaseqc, qualimap, rustqc, qcjson, featurecounts, dexseq, arriba, rsem, salmon, kallisto. 'qc' skips all alignment QC; without 'star' only FastQC, Salmon, Kallisto and Arriba run.",
-                    "errorMessage": "Should be a comma-separated list of: fastqc, star, qc, fingerprinting, rnaseqc, qualimap, rustqc, qcjson, featurecounts, dexseq, arriba, rsem, salmon, kallisto",
-                    "pattern": "^((fastqc|star|qc|fingerprinting|rnaseqc|qualimap|rustqc|qcjson|featurecounts|dexseq|arriba|rsem|salmon|kallisto)?,?)*(?<!,)$",
+                    "description": "Comma-separated list of tools to skip: fastqc, star, qc, fingerprinting, rnaseqc, rustqc, qcjson, featurecounts, dexseq, arriba, rsem, salmon, kallisto. 'qc' skips all alignment QC; without 'star' only FastQC, Salmon, Kallisto and Arriba run.",
+                    "errorMessage": "Should be a comma-separated list of: fastqc, star, qc, fingerprinting, rnaseqc, rustqc, qcjson, featurecounts, dexseq, arriba, rsem, salmon, kallisto",
+                    "pattern": "^((fastqc|star|qc|fingerprinting|rnaseqc|rustqc|qcjson|featurecounts|dexseq|arriba|rsem|salmon|kallisto)?,?)*(?<!,)$",
                     "fa_icon": "fas fa-forward"
                 },
                 "run_kallisto": {
@@ -196,7 +196,7 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.gtf(\\.gz)?$",
-                    "description": "GENCODE GTF used for counting and QC (featureCounts, DEXSeq, RNA-SeQC, Qualimap, Arriba plots). Defaults to --gtf.",
+                    "description": "GENCODE GTF used for counting and QC (featureCounts, DEXSeq, RNA-SeQC, RustQC, Arriba plots). Defaults to --gtf.",
                     "fa_icon": "far fa-file-code"
                 },
                 "transcriptome": {

@@ -26,7 +26,7 @@ It is designed for high-throughput, robust analysis. The pipeline leverages stan
 1. **Reference preparation** (only what is not given): FASTA index, STAR index (`--sjdbOverhang` from the read length), chrX/Y/M + rRNA exclude list, DEXSeq exonic parts, collapsed gene model for RNA-SeQC 2, transcript FASTA, Salmon/Kallisto/RSEM indices, Arriba database files.
 2. **Input**: FASTQ (single- or paired-end, multiple lanes per sample) or BAM files to re-align.
 3. **Alignment**: STAR 2-pass with the parameters of the Roddy workflow, one read group per lane, TruSeq adapter clipping; duplicate marking (`sambamba`), flagstat, md5 for the main BAM (no chimeric BAM: Arriba runs on its own alignment).
-4. **Quality control**: RNA-SeQC 2, QC JSON (Roddy-compatible keys), fingerprinting, Qualimap, RustQC, FastQC, MultiQC.
+4. **Quality control**: RNA-SeQC 2, QC JSON (Roddy-compatible keys), fingerprinting, RustQC (reimplementations of dupRadar, RSeQC, preseq, samtools stats and Qualimap rnaseq), FastQC, MultiQC.
 5. **Gene and exon counts**: featureCounts with all three strand settings and the DKFZ FPKM/TPM tables (gene level and DEXSeq exonic parts).
 6. **Transcript quantification**: Kallisto (unstranded/forward/reverse, rescaled TPM), Salmon, RSEM (optional, `--run_rsem` with `--adapters none`).
 7. **Fusion detection**: Arriba as nf-arriba (own alignment, viral genomes, virus expression); optional SOPHIA SV annotation; fusion plots and supporting alignments.
@@ -95,7 +95,7 @@ nextflow run . -profile dkfz_cluster_hg38,singularity --input samplesheet_bam.cs
    --bam_input aligned --skip_tools fastqc,arriba,kallisto,salmon
 ```
 
-On a Mac, use `-profile docker` and give the references (`--fasta`, `--gtf`, ...) instead of a cluster profile. `--skip_tools` also takes `qc` (all alignment QC) or single QC tools (`rnaseqc`, `qualimap`, `rustqc`, `fingerprinting`, `qcjson`), `featurecounts` and `dexseq`; see [usage](docs/usage.md) for all options.
+On a Mac, use `-profile docker` and give the references (`--fasta`, `--gtf`, ...) instead of a cluster profile. `--skip_tools` also takes `qc` (all alignment QC) or single QC tools (`rnaseqc`, `rustqc`, `fingerprinting`, `qcjson`), `featurecounts` and `dexseq`; see [usage](docs/usage.md) for all options.
 
 > [!WARNING]
 > Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).

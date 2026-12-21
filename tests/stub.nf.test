@@ -223,9 +223,8 @@ nextflow_pipeline {
                 { assert tasks.count { n -> n.contains('SAMTOOLS_COLLATEFASTQ') } == 2 },
                 { assert tasks.any { n -> n.contains('SALMON_QUANT (star_sample') } },
                 { assert tasks.any { n -> n.contains('STAR_ARRIBA_WF:STAR_ALIGN (star_sample') } },
-                // RSEM on the given transcriptome BAM; Qualimap has no unsorted BAM for it
+                // RSEM on the given transcriptome BAM
                 { assert tasks.any { n -> n.contains('RSEM_CALCULATEEXPRESSION (star_sample') } },
-                { assert !tasks.any { n -> n.contains('QUALIMAP_RNASEQ (star_sample') } },
                 { assert tasks.any { n -> n.contains('SUBREAD_FEATURECOUNTS (star_sample') } }
             )
         }

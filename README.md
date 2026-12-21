@@ -25,7 +25,7 @@ It is designed for high-throughput, robust analysis. The pipeline leverages stan
 
 1. **Reference preparation** (only what is not given): FASTA index, STAR index (`--sjdbOverhang` from the read length), chrX/Y/M + rRNA exclude list, DEXSeq exonic parts, collapsed gene model for RNA-SeQC 2, transcript FASTA, Salmon/Kallisto/RSEM indices, Arriba database files.
 2. **Input**: FASTQ (single- or paired-end, multiple lanes per sample) or BAM files to re-align.
-3. **Alignment**: STAR 2-pass with the parameters of the Roddy workflow, one read group per lane, TruSeq adapter clipping; duplicate marking (`sambamba`), flagstat, md5 for the main and the chimeric BAM.
+3. **Alignment**: STAR 2-pass with the parameters of the Roddy workflow, one read group per lane, TruSeq adapter clipping; duplicate marking (`sambamba`), flagstat, md5 for the main BAM (no chimeric BAM: Arriba runs on its own alignment).
 4. **Quality control**: RNA-SeQC 2, QC JSON (Roddy-compatible keys), fingerprinting, Qualimap, RustQC, FastQC, MultiQC.
 5. **Gene and exon counts**: featureCounts with all three strand settings and the DKFZ FPKM/TPM tables (gene level and DEXSeq exonic parts).
 6. **Transcript quantification**: Kallisto (unstranded/forward/reverse, rescaled TPM), Salmon, RSEM (optional, `--run_rsem` with `--adapters none`).
@@ -60,6 +60,42 @@ nextflow run kubranarci/nf-rnaseqprofiling -r dev \
 ```
 
 `--genome` is only needed to download missing Arriba database files. Tools can be switched off with `--skip_tools` (e.g. `--skip_tools salmon,rustqc`).
+
+### Running parts of the pipeline
+
+On the DKFZ cluster the profiles `dkfz_cluster_hg38` / `dkfz_cluster_hg37` set the ODCF references (see [usage](docs/usage.md#dkfz-cluster-profiles)). They set `--skip_tools kallisto,salmon` as in the original workflow; a `--skip_tools` on the command line replaces that list. Examples (cluster):
+
+```bash
+# everything as RNAseqWorkflow + Arriba (STAR, QC, featureCounts, DEXSeq, fingerprinting, Arriba with viruses)
+nextflow run . -profile dkfz_cluster_hg38,singularity --input samplesheet.csv --outdir results
+
+# expression and QC only, no Arriba
+nextflow run . -profile dkfz_cluster_hg38,singularity --input samplesheet.csv --outdir results \
+   --skip_tools arriba,kallisto,salmon
+
+# Arriba only: fusions and virus expression (without 'star' only FastQC, Salmon, Kallisto and Arriba can run)
+nextflow run . -profile dkfz_cluster_hg38,singularity --input samplesheet.csv --outdir results \
+   --skip_tools star,fastqc,kallisto,salmon
+
+# Kallisto only, all three strand settings (index built from --fasta and --gtf when --kallisto_index is not given;
+# single-end samples also need --kallisto_fragment_length and --kallisto_fragment_length_sd)
+nextflow run . -profile dkfz_cluster_hg38,singularity --input samplesheet.csv --outdir results \
+   --skip_tools star,fastqc,salmon,arriba --run_kallisto unstranded,reverse,forward
+
+# Salmon only (the index is built from --fasta and --gtf when --salmon_index is not given)
+nextflow run . -profile dkfz_cluster_hg38,singularity --input samplesheet.csv --outdir results \
+   --skip_tools star,fastqc,kallisto,arriba
+
+# add RSEM (needs STAR's transcriptome BAM without adapter clipping)
+nextflow run . -profile dkfz_cluster_hg38,singularity --input samplesheet.csv --outdir results \
+   --run_rsem --adapters none
+
+# QC, featureCounts and DEXSeq from existing STAR BAMs (samplesheet column 'bam'; no re-alignment)
+nextflow run . -profile dkfz_cluster_hg38,singularity --input samplesheet_bam.csv --outdir results \
+   --bam_input aligned --skip_tools fastqc,arriba,kallisto,salmon
+```
+
+On a Mac, use `-profile docker` and give the references (`--fasta`, `--gtf`, ...) instead of a cluster profile. `--skip_tools` also takes `qc` (all alignment QC) or single QC tools (`rnaseqc`, `qualimap`, `rustqc`, `fingerprinting`, `qcjson`), `featurecounts` and `dexseq`; see [usage](docs/usage.md) for all options.
 
 > [!WARNING]
 > Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).

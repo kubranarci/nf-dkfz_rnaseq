@@ -17,7 +17,7 @@ Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING
 - Samplesheet column `sophia_svs`: SOPHIA SVs passed to Arriba `-d`
 - Arriba 2.5.1 (Bioconda container) instead of 2.5.0: 2.5.0's virus quantification drops all viral reads with mawk
 - Samplesheet column `bam`: with `--bam_input aligned` (default) a STAR BAM is used as the alignment (sorted and duplicate marked again; optional `transcriptome_bam` column for RSEM), other BAMs are re-aligned (`BAM_TO_FASTQ`); `--bam_input realign` re-aligns every BAM
-- Chimeric BAM (`<id>_STAR.Chimeric.out_sorted_markdup.bam`) and md5 files are published, as in the Roddy workflow
+- md5 files of the main BAM are published, as in the Roddy workflow; no chimeric BAM (the main alignment no longer detects chimeric reads, Arriba runs on its own alignment)
 - `--kallisto_fragment_length`/`--kallisto_fragment_length_sd` to quantify single-end samples with Kallisto
 - `--adapters` presets with the adapter sets of the original workflow (`truseq` default); `--clip3pAdapterSeq_R1/_R2` for custom sequences
 - `--rnaseqc_gtf`

@@ -32,7 +32,7 @@ Each difference is tagged:
 | ---- | -------------- | --------- | ------------- | ---- |
 | Input | FASTQ from the Roddy directory structure | FASTQ or one BAM (re-aligned) | Samplesheet with FASTQ or BAM per row | Changed (technical), Added |
 | References | Prepared manually (`prepare_gencode_annotation.sh`) | `download_references.sh` presets | Derived automatically when missing | Changed (technical) |
-| STAR alignment | 2-pass, `analysisRNAseq.xml` parameters | Arriba parameters, viral genomes | Same parameters as the originals, plus `TranscriptomeSAM` output | Same / Added |
+| STAR alignment | 2-pass, `analysisRNAseq.xml` parameters | Arriba parameters, viral genomes | Same parameters as the originals, without chimeric detection; `TranscriptomeSAM` only for RSEM | Same / Not ported / Added |
 | Read groups | One per lane | none | One per samplesheet row | Changed (technical) |
 | Duplicates, flagstat, md5 | sambamba 0.6.5 | – | sambamba 1.0.1 | Same |
 | RNA-SeQC | 1.1.8, `GENE_MODELS_NOGENE` | – | 2.4.2, collapsed gene model | Changed (results) |
@@ -98,9 +98,9 @@ nf-arriba used `data/download_references.sh` with fixed presets (`hs37d5+GENCODE
 
 ## 3. STAR alignment
 
-### 3.1 Parameters — Same
+### 3.1 Parameters — Same, except chimeric detection (3.9)
 
-The main alignment uses the parameters of `analysisRNAseq.xml` (`STAR_PARAMS_BASIC`, `_OUT`, `_2PASS`, `_CHIMERIC`, `_INTRONS`, `_CLIP`): `--runRNGseed 1234`, `--outSAMtype BAM Unsorted SortedByCoordinate`, `--outBAMsortingThreadN 1`, `--outSAMstrandField intronMotif`, `--outSAMunmapped Within KeepPairs`, `--outFilterMultimapNmax 1`, `--outFilterMismatchNmax 5`, `--outFilterMismatchNoverLmax 0.3`, `--twopassMode Basic --twopass1readsN -1`, `--genomeLoad NoSharedMemory`, `--chimSegmentMin 15 --chimScoreMin 1 --chimScoreJunctionNonGTAG 0 --chimJunctionOverhangMin 15 --chimSegmentReadGapMax 3 --alignSJstitchMismatchNmax 5 -1 5 5`, `--chimOutType Junctions SeparateSAMold` (from `analysisRNAseqGRCh38.xml`), `--alignIntronMax 1100000 --alignMatesGapMax 1100000 --alignSJDBoverhangMin 3 --alignIntronMin 20`.
+The main alignment uses the parameters of `analysisRNAseq.xml` (`STAR_PARAMS_BASIC`, `_OUT`, `_2PASS`, `_CHIMERIC`, `_INTRONS`, `_CLIP`): `--runRNGseed 1234`, `--outSAMtype BAM Unsorted SortedByCoordinate`, `--outBAMsortingThreadN 1`, `--outSAMstrandField intronMotif`, `--outSAMunmapped Within KeepPairs`, `--outFilterMultimapNmax 1`, `--outFilterMismatchNmax 5`, `--outFilterMismatchNoverLmax 0.3`, `--twopassMode Basic --twopass1readsN -1`, `--genomeLoad NoSharedMemory`, `--alignSJstitchMismatchNmax 5 -1 5 5`, `--alignIntronMax 1100000 --alignMatesGapMax 1100000 --alignSJDBoverhangMin 3 --alignIntronMin 20`.
 
 STAR version: 2.7.10a, as in `analysisRNAseq.xml`.
 
@@ -160,13 +160,17 @@ The file names are those of the earlier versions of this pipeline (STAR prefix `
 | RNAseqWorkflow | This pipeline (`star_alignment/`) |
 | -------------- | ------------- |
 | `${SAMPLE}_${pid}_merged.mdup.bam` | `<id>_STAR.Aligned.sortedByCoord.out_markdup.bam` |
-| `${SAMPLE}_${pid}_chimeric_merged.mdup.bam` | `<id>_STAR.Chimeric.out_sorted_markdup.bam` |
+| `${SAMPLE}_${pid}_chimeric_merged.mdup.bam` | – (3.9) |
 | `*.mdup.bam.md5` | `<bam>.md5` |
 | `*.mdup.bam.flagstat` | `<id>.stats` (sambamba flagstat of the main BAM) |
-| `${SAMPLE}_${pid}_chimeric_merged.junction` | `<id>_STAR.Chimeric.out.junction` |
+| `${SAMPLE}_${pid}_chimeric_merged.junction` | – (3.9) |
 | `${SAMPLE}_${pid}_star_logs_and_files/` | `<id>_STAR.Log*.out`, `<id>_STAR.SJ.out.tab` |
 
 `<id>` is `<sample>_<status>_rep<replica>`. As in the original cleanup step, the unsorted BAM, the non-duplicate-marked sorted BAM and the chimeric SAM are not published.
+
+### 3.9 Chimeric alignments — Not ported
+
+The original detected chimeric reads in the main alignment (`--chimSegmentMin 15 --chimScoreMin 1 --chimScoreJunctionNonGTAG 0 --chimJunctionOverhangMin 15 --chimSegmentReadGapMax 3 --chimOutType Junctions SeparateSAMold`) and wrote a duplicate-marked chimeric BAM and the chimeric junctions, only as input for Arriba. Arriba now runs on its own alignment (7), so these options are left out and no chimeric BAM, md5 or junction file is written. `--alignSJstitchMismatchNmax 5 -1 5 5`, which the original listed with the chimeric options, is kept.
 
 ## 4. Quality control
 
@@ -288,7 +292,7 @@ The original skipped Kallisto (and Arriba) for single-end runs. This pipeline al
 
 ## 7. Arriba
 
-Arriba runs as in nf-arriba: on its own STAR alignment with the parameters recommended by Arriba, optionally against the genome plus RefSeq viral genomes. RNAseqWorkflow's way of running Arriba, on the main alignment and its chimeric BAM, is not ported: its results were not used, and with the ODCF chimeric settings of the main alignment (`--chimSegmentMin 15 --chimJunctionOverhangMin 15`) short or weakly supported fusions are missed. On the nf-arriba test reads with GM12878 background, the known fusion BCR-ABL1 was found with the nf-arriba settings but discarded (`no_coverage`, 0 + 2 split reads) on the main alignment. The chimeric BAM of the main alignment is still written, as in RNAseqWorkflow.
+Arriba runs as in nf-arriba: on its own STAR alignment with the parameters recommended by Arriba, optionally against the genome plus RefSeq viral genomes. RNAseqWorkflow's way of running Arriba, on the main alignment and its chimeric BAM, is not ported: its results were not used, and with the ODCF chimeric settings of the main alignment (`--chimSegmentMin 15 --chimJunctionOverhangMin 15`) short or weakly supported fusions are missed. On the nf-arriba test reads with GM12878 background, the known fusion BCR-ABL1 was found with the nf-arriba settings but discarded (`no_coverage`, 0 + 2 split reads) on the main alignment. The main alignment no longer detects chimeric reads (3.9).
 
 ### 7.1 Compared with RNAseqWorkflow
 

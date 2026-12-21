@@ -32,8 +32,9 @@ nextflow_pipeline {
                 { assert path("${params.outdir}/genome/genome.transcripts.fasta").exists() },
                 // alignment outputs of the Roddy workflow
                 { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam").exists() },
-                // chimeric BAM: <id>_STAR.Chimeric.out_sorted_markdup.bam (the STAR stub names its SAM <id>_STAR.out.sam)
-                { assert path("${sample}/star_alignment").toFile().list().any { f -> f.endsWith('_sorted_markdup.bam') && !f.contains('Aligned') } },
+                // no chimeric BAM (removed): only the main BAM is duplicate marked
+                { assert !path("${sample}/star_alignment").toFile().list().any { f -> f.endsWith('_sorted_markdup.bam') } },
+                { assert !tasks.any { n -> n.contains('CHIMERIC') } },
                 { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam.md5").exists() },
                 { assert path("${sample}/star_alignment/test_paired_tumor_rep1.stats").exists() },
                 { assert path("${sample}/qc/test_paired_tumor_rep1_qualitycontrol.json").exists() },

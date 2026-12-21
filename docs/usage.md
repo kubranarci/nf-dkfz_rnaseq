@@ -122,7 +122,7 @@ STAR's 3' adapter clipping (`--adapters truseq` by default, as in the original w
 
 Arriba runs as in [nf-arriba](https://github.com/DKFZ-ODCF/nf-arriba): a separate STAR alignment with the parameters recommended by Arriba (multimappers, chimeric alignments within the BAM), optionally against the genome plus RefSeq viral genomes. Outputs fusions, discarded fusions, fusion plots, fusion-supporting alignments and, with viral contigs, `virus_expression.tsv` and viral alignments. `--viral_contigs false` aligns without viral genomes and reuses the main STAR index.
 
-RNAseqWorkflow ran Arriba on the main alignment and its chimeric BAM instead. This pipeline does not: the main alignment uses the ODCF chimeric settings (`--chimSegmentMin 15 --chimJunctionOverhangMin 15`), with which short or weakly supported fusions are missed (the known fusion of the nf-arriba test reads, BCR-ABL1, was discarded that way). The chimeric BAM of the main alignment is still written, as in RNAseqWorkflow.
+RNAseqWorkflow ran Arriba on the main alignment and its chimeric BAM instead. This pipeline does not: the main alignment uses the ODCF chimeric settings (`--chimSegmentMin 15 --chimJunctionOverhangMin 15`), with which short or weakly supported fusions are missed (the known fusion of the nf-arriba test reads, BCR-ABL1, was discarded that way). The main alignment therefore no longer detects chimeric reads, and no chimeric BAM is written.
 
 ## Selecting tools
 
@@ -180,7 +180,7 @@ nextflow run . -profile dkfz_cluster_hg38,dkfz_arriba_hg38,singularity --outdir 
 nextflow run . -profile dkfz_cluster_hg37,singularity --outdir results_hg37
 ```
 
-Test data, prepared once with `bash tests/cluster/prepare_gm12878.sh [OUTDIR] [N] [BYTES] [M]`:
+Test data, prepared once with `bash tests/cluster/prepare_gm12878.sh [OUTDIR] [N] [BYTES]`:
 
 - ENCODE GM12878 (lymphoblastoid cell line, run SRR3192657, paired-end, strand-specific): the script downloads the start of both FASTQ files (BYTES, default 500 MB each, continuing after broken connections) and takes the first 3 x N read pairs (default N = 1,000,000) into two paired-end lanes of sample `GM12878` and a single-end sample `GM12878_SE` (`samplesheet.csv`, used by `dkfz_cluster_hg38/hg37`). The default OUTDIR is the path the profiles read (`/omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657`); with another OUTDIR, pass `--input <OUTDIR>/samplesheet.csv`.
 - Arriba: the nf-arriba test reads alone (one known fusion, the virus NC_001357), in the four cases of nf-arriba's test: paired-end and single-end, each from one file and from two lanes (`samplesheet_arriba.csv`, used by `dkfz_arriba_hg38/hg37`).
@@ -188,6 +188,8 @@ Test data, prepared once with `bash tests/cluster/prepare_gm12878.sh [OUTDIR] [N
   `cp results_cluster/GM12878/control/1/star_alignment/GM12878_control_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam /omics/groups/OE0608/internal/kubran/data/GM12878_SRR3192657/GM12878_control_rep1_STAR.bam`
 
 The cluster nf-tests (all: `nf-test test --config nf-test.cluster.config --profile +singularity`; one file, e.g. Arriba only: `nf-test test tests/cluster/arriba.nf.test --config nf-test.cluster.config --profile +singularity`; files: `default.nf.test` GM12878, `arriba.nf.test`, `bam_input.nf.test`) use the references and test data of `dkfz_cluster_hg38`, but do not submit to LSF: `tests/cluster/nextflow.config` runs them on the node where nf-test is started (local executor, at most 64 GB at a time, one STAR alignment at a time).
+
+GRCh37: `tests/cluster/hg37/default.nf.test` runs the GM12878 data with `dkfz_cluster_hg37` and has its own config: `nf-test test tests/cluster/hg37/default.nf.test --config nf-test.cluster_hg37.config --profile +singularity`. The first run builds the STAR index of hs37d5 and the Arriba STAR index with the RefSeq viral genomes (downloaded from NCBI), which takes a few hours.
 
 `nf-test.config` ignores `tests/cluster/`, so GitHub CI never picks up the cluster tests. Snapshots of the unit tests contain only data outputs (no tool versions), so they do not change when a container is updated.
 

@@ -33,7 +33,8 @@ nextflow_pipeline {
                 // alignment
                 { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam").exists() },
                 { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam.md5").text.contains('test_paired_tumor_rep1_STAR.Aligned.sortedByCoord.out_markdup.bam') },
-                { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Chimeric.out_sorted_markdup.bam").exists() },
+                // no chimeric BAM (removed)
+                { assert !path("${sample}/star_alignment").toFile().list().any { f -> f.contains('Chimeric') } },
                 { assert path("${sample}/star_alignment/test_paired_tumor_rep1_STAR.Log.final.out").exists() },
                 { assert path("${sample}/star_alignment/test_paired_tumor_rep1.stats").exists() },
                 // FPKM/TPM table of the Roddy workflow
@@ -43,7 +44,8 @@ nextflow_pipeline {
                 { assert qc.containsKey('mappingRate') },
                 { assert qc.containsKey('exonicRate') },
                 { assert qc.containsKey('totalReadCounter') },
-                { assert path("${params.outdir}/multiqc/multiqc_report.html").exists() }
+                // MultiQC report: <title>_multiqc_report.html (title: nf-rnaseqprofiling-Analysis-Report)
+                { assert path("${params.outdir}/multiqc").toFile().list().any { f -> f.endsWith('multiqc_report.html') } }
             )
         }
     }

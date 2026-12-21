@@ -11,9 +11,8 @@ Results are written per sample to `<outdir>/<sample>/<status>/<replica>/`, with 
 ├── fastqc/                         FastQC reports
 ├── star_alignment/
 │   ├── <id>_STAR.Aligned.sortedByCoord.out_markdup.bam(.bai/.md5)   coordinate sorted, duplicate marked alignment
-│   ├── <id>_STAR.Chimeric.out_sorted_markdup.bam(.bai/.md5)        chimeric alignments (STAR SeparateSAMold), sorted, duplicate marked
 │   ├── <id>.stats                  sambamba flagstat of the main BAM
-│   └── <id>_STAR.*                 STAR logs (Log*.out), SJ.out.tab, Chimeric.out.junction
+│   └── <id>_STAR.*                 STAR logs (Log*.out), SJ.out.tab
 ├── qc/
 │   ├── <id>_qualitycontrol.json    flagstat + RNA-SeQC metrics (same keys as the Roddy workflow)
 │   ├── <id>.bsnp.txt               fingerprinting (with --fingerprinting_sites)

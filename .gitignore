@@ -11,7 +11,7 @@ r210*
 tests/hg38_gencode.v31.annotation.plain.gtf
 results*/*
 *.patch
-.nf-test/*
+.nf-test*
 .nf-test.log
 .nf-test-cluster/
 

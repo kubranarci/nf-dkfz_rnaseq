@@ -27,8 +27,8 @@ It is designed for high-throughput, robust analysis. The pipeline leverages stan
 2. **Input**: FASTQ (single- or paired-end, multiple lanes per sample) or BAM files to re-align.
 3. **Alignment**: STAR 2-pass with the parameters of the Roddy workflow, one read group per lane, TruSeq adapter clipping; duplicate marking (`sambamba`), flagstat, md5 for the main BAM (no chimeric BAM: Arriba runs on its own alignment).
 4. **Quality control**: RNA-SeQC 2, QC JSON (Roddy-compatible keys), fingerprinting, RustQC (reimplementations of dupRadar, RSeQC, preseq, samtools stats and Qualimap rnaseq), FastQC, MultiQC.
-5. **Gene and exon counts**: featureCounts with all three strand settings and the DKFZ FPKM/TPM tables (gene level and DEXSeq exonic parts).
-6. **Transcript quantification**: Kallisto (unstranded/forward/reverse, rescaled TPM), Salmon, RSEM (optional, `--run_rsem` with `--adapters none`).
+5. **Gene and exon counts**: featureCounts with all three strand settings and the DKFZ FPKM/TPM tables (gene level and DEXSeq exonic parts); the library strandedness is detected per sample (RSeQC infer_experiment by RustQC) and reported with the columns that fit.
+6. **Transcript quantification**: Kallisto (detected strandedness by default, or unstranded/forward/reverse; rescaled TPM), Salmon, RSEM (optional, `--run_rsem` with `--adapters none`).
 7. **Fusion detection**: Arriba as nf-arriba (own alignment, viral genomes, virus expression); optional SOPHIA SV annotation; fusion plots and supporting alignments.
 
 ## Usage

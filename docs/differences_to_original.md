@@ -41,10 +41,10 @@ Each difference is tagged:
 | Fingerprinting | `bsnp.py` (Python 2) | – | `bsnp.py` (Python 3), base-quality filter active | Fixed in original |
 | featureCounts + FPKM/TPM | subread 1.6.5, `-s 0/1/2` | – | subread 2.0.6, `-s 0/1/2`, `--countReadPairs` | Same (see entry) |
 | DEXSeq exon counts | subread 1.6.5 | – | subread 2.0.6 | Same |
-| Kallisto | 0.46.0, off by default | – | 0.51.1, on by default | Changed (results) |
+| Kallisto | 0.46.0, off by default | – | 0.51.1, on by default with the detected strandedness | Changed (results) |
 | Kallisto TPM rescaling | `kallistoRescaleTPM` | – | transcripts mapped to genes | Fixed in original |
 | Arriba | 2.2.1 on the main + chimeric BAM | 2.4.0 on its own alignment | 2.5.1 on its own alignment, as nf-arriba | Changed (results) |
-| Strandedness | not determined | – | not determined | Same |
+| Strandedness | not determined (open TODO) | – | detected from the alignment (RSeQC infer_experiment by RustQC); used by Kallisto `auto` and RSEM | Added, Changed (results) |
 | Salmon, RSEM, RustQC, FastQC, MultiQC | – | – | yes | Added |
 
 ## 1. Input
@@ -100,7 +100,7 @@ nf-arriba used `data/download_references.sh` with fixed presets (`hs37d5+GENCODE
 
 ### 3.1 Parameters — Same, except chimeric detection (3.9)
 
-The main alignment uses the parameters of `analysisRNAseq.xml` (`STAR_PARAMS_BASIC`, `_OUT`, `_2PASS`, `_CHIMERIC`, `_INTRONS`, `_CLIP`): `--runRNGseed 1234`, `--outSAMtype BAM Unsorted SortedByCoordinate`, `--outBAMsortingThreadN 1`, `--outSAMstrandField intronMotif`, `--outSAMunmapped Within KeepPairs`, `--outFilterMultimapNmax 1`, `--outFilterMismatchNmax 5`, `--outFilterMismatchNoverLmax 0.3`, `--twopassMode Basic --twopass1readsN -1`, `--genomeLoad NoSharedMemory`, `--alignSJstitchMismatchNmax 5 -1 5 5`, `--alignIntronMax 1100000 --alignMatesGapMax 1100000 --alignSJDBoverhangMin 3 --alignIntronMin 20`.
+The main alignment uses the parameters of `analysisRNAseq.xml` (`STAR_PARAMS_BASIC`, `_OUT`, `_2PASS`, `_CHIMERIC`, `_INTRONS`, `_CLIP`): `--runRNGseed 1234`, `--outSAMtype BAM SortedByCoordinate` (the original's `BAM Unsorted SortedByCoordinate` without the unsorted BAM, 4.4), `--outBAMsortingThreadN 1`, `--outSAMstrandField intronMotif`, `--outSAMunmapped Within KeepPairs`, `--outFilterMultimapNmax 1`, `--outFilterMismatchNmax 5`, `--outFilterMismatchNoverLmax 0.3`, `--twopassMode Basic --twopass1readsN -1`, `--genomeLoad NoSharedMemory`, `--alignSJstitchMismatchNmax 5 -1 5 5`, `--alignIntronMax 1100000 --alignMatesGapMax 1100000 --alignSJDBoverhangMin 3 --alignIntronMin 20`.
 
 STAR version: 2.7.10a, as in `analysisRNAseq.xml`.
 
@@ -228,7 +228,7 @@ The original started RNA-SeQC twice per sample into the same directory: once ins
 
 ### 4.4 Qualimap — replaced by RustQC, Changed (results)
 
-The original had Qualimap off by default (`RUN_QUALIMAP=false`) and ran Qualimap 2.2.1 `rnaseq` non-strand-specific (`-s -pe`) on the unsorted BAM. This pipeline gets the Qualimap rnaseq metrics from RustQC (4.6), which reimplements Qualimap rnaseq: on by default, non-strand-specific as before, but on the duplicate-marked, coordinate-sorted BAM and from a different implementation, so the numbers can differ from a Qualimap run. Output: `rustqc/qualimap/`, and the Qualimap section of the MultiQC report. There is no Qualimap container or `--skip_tools qualimap` any more; `--skip_tools rustqc` switches it off. STAR still writes the unsorted BAM (`--outSAMtype BAM Unsorted SortedByCoordinate`, as in the original), but nothing uses or publishes it now.
+The original had Qualimap off by default (`RUN_QUALIMAP=false`) and ran Qualimap 2.2.1 `rnaseq` non-strand-specific (`-s -pe`) on the unsorted BAM. This pipeline gets the Qualimap rnaseq metrics from RustQC (4.6), which reimplements Qualimap rnaseq: on by default, non-strand-specific as before, but on the duplicate-marked, coordinate-sorted BAM and from a different implementation, so the numbers can differ from a Qualimap run. Output: `rustqc/qualimap/`, and the Qualimap section of the MultiQC report. There is no Qualimap container or `--skip_tools qualimap` any more; `--skip_tools rustqc` switches it off. STAR no longer writes the unsorted BAM (`--outSAMtype BAM SortedByCoordinate` instead of the original's `BAM Unsorted SortedByCoordinate`): only Qualimap used it.
 
 ### 4.5 Flagstat — Same
 
@@ -275,6 +275,21 @@ Genes on chrX, chrY, chrM and rRNA genes are left out of the library size of the
 
 `featureCounts_2_FpkmTpm`, `featureCountsDexseq_2_FpkmTpm` and `kallistoRescaleTPM` summed values over Perl hashes, whose order is random in every run. Because floating-point addition depends on the order, the last digits of the FPKM/TPM values (around the 15th significant digit) could change between two runs on the same input. The scripts in `bin/` now sum in sorted key order, so the output is identical between runs. Compared with the original scripts, values differ by at most about 1e-15 relative (measured: 3.8e-15).
 
+### 5.5 Library strandedness — Added, Changed (results)
+
+The original left the strandedness open (TODO (b) of `rnaseq_processing.sh`) and wrote all three featureCounts strand settings. This pipeline still writes all three (5.1), and now detects the strandedness of each sample from its STAR alignment, with the RSeQC `infer_experiment` report that RustQC writes (`rustqc/rseqc/infer_experiment/`). The rule is that of nf-core/rnaseq: of the reads whose orientation is known, a share of at least `--stranded_threshold` (default 0.8) in one orientation is `forward` (read 1 on the gene strand) or `reverse` (read 1 on the opposite strand, e.g. TruSeq stranded); forward and reverse shares that differ by at most `--unstranded_threshold` (default 0.1) are `unstranded`; anything between is `undetermined`, with a warning.
+
+| Used by | How |
+| ------- | --- |
+| Report | `strandedness/strandedness.tsv` and a MultiQC table: shares, call and the featureCounts FPKM/TPM columns that fit (`*_stranded`, `*_reverse_stranded` or `*_unstranded`) |
+| Kallisto | `--run_kallisto auto` (default): `--fr-stranded` / `--rf-stranded` / unstranded as detected (6.2) |
+| RSEM | `--strandedness forward` / `reverse` as detected, else unstranded (the original had no RSEM) |
+| Salmon | not used: Salmon detects the library type itself (`-l A`) |
+| RustQC | not used: it runs once, unstranded, and its own report is the detection |
+| featureCounts | not used: all three strand settings, as in the original |
+
+Undetermined or not detected (STAR, `qc` or `rustqc` skipped): Kallisto `auto` and RSEM run unstranded.
+
 ## 6. Kallisto
 
 ### 6.1 Runs and output directories — Same
@@ -283,7 +298,7 @@ Genes on chrX, chrY, chrM and rRNA genes are left out of the library size of the
 
 ### 6.2 Defaults — Changed (results)
 
-The original ran no Kallisto by default. This pipeline runs `--run_kallisto unstranded` by default. Switch off with `--skip_tools kallisto`.
+The original ran no Kallisto by default. This pipeline runs `--run_kallisto auto` by default: one run with the strandedness detected from the STAR alignment (5.5), into `kallisto_un`, `kallisto_fr` or `kallisto_rf` as the detected type says. It waits for the detection; without it (STAR, `qc` or `rustqc` skipped) or when undetermined, it runs unstranded. The original's runs are still available explicitly (`--run_kallisto unstranded,forward,reverse`). Switch off with `--skip_tools kallisto`.
 
 ### 6.3 Version and index — Changed (results)
 
@@ -397,7 +412,6 @@ The exact versions of every run are in `pipeline_info/rnaseqprofiling_software_m
 | `env_dump.txt` per job | `.command.*` files in the work directory and `pipeline_info/` |
 | Selection of the STAR index by read length (`GENOME_STAR_INDEX_50/100/200`) | Replaced by automatic `--sjdbOverhang` (3.6) |
 | nf-arriba `--memory` / `--threads` | Nextflow resource configuration |
-| TODO (b) of `rnaseq_processing.sh`: determine the library strandedness | Open, as in the original: no cutoff decided yet. All three featureCounts strand settings are written; RustQC and RSEM run non-strand-specific |
 
 ## 11. Checklist for comparing with old Roddy results
 

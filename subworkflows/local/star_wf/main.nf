@@ -6,7 +6,7 @@
 //   - SJ.out.tab and STAR logs are kept
 //   - md5 checksum and sambamba flagstat for the main BAM
 //   - no chimeric alignments (the original wrote a chimeric BAM for Arriba; Arriba now runs on its own alignment)
-// The unsorted BAM and the transcriptome BAM (RSEM) are emitted but not published,
+// No unsorted BAM (the original's was only for Qualimap). The transcriptome BAM (RSEM) is emitted but not published,
 // like the original cleanup step removed the intermediate STAR outputs.
 // BAMs aligned with STAR that are given in the samplesheet (--bam_input aligned) skip the
 // alignment: they are sorted and duplicate marked again like a new STAR alignment.
@@ -77,7 +77,6 @@ workflow STAR_WF {
     versions
     multiqc_files
     ch_star_sorted_mkdup_bam = ch_mdup_bam                  // channel: [ val(meta), bam, bai ]
-    ch_star_unsorted_bam     = STAR_ALIGN.out.bam_unsorted  // channel: [ val(meta), bam ]
     ch_star_transcripts      = STAR_ALIGN.out.bam_transcript // channel: [ val(meta), bam ]
     flagstat                 = SAMBAMBA_FLAGSTAT.out.stats  // channel: [ val(meta), txt ]
     index                    = star                         // channel: [ val(meta), index ]

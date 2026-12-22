@@ -21,6 +21,7 @@ workflow QC_WF {
 
     versions = channel.empty()
     multiqc_files = channel.empty()
+    infer_experiment = channel.empty()
 
     if (isSkipped("fingerprinting")) {
         log.info "Skipping fingerprinting as requested with --skip_tools."
@@ -79,11 +80,16 @@ workflow QC_WF {
                                         RUSTQC.out.qualimap,
                                         RUSTQC.out.preseq,
                                         RUSTQC.out.rseqc)
+        // RSeQC infer_experiment report: the library strandedness of the sample
+        infer_experiment = RUSTQC.out.rseqc
+            .map { meta, files -> [ meta, [ files ].flatten().find { f -> f.name.endsWith('.infer_experiment.txt') } ] }
+            .filter { _meta, report -> report != null }
     }    
 
 
     emit:
     versions
     multiqc_files
+    infer_experiment    // channel: [ val(meta), txt ]  RSeQC infer_experiment report (RustQC)
 
 }

@@ -267,6 +267,59 @@ def adapterClippingOn() {
 }
 
 //
+// Library strandedness from an RSeQC infer_experiment.py report (here written by RustQC).
+// Same rule as nf-core/rnaseq: of the reads whose orientation is known, a share >= stranded_threshold
+// in one orientation is 'forward' (read 1 on the gene strand) or 'reverse' (TruSeq stranded); shares
+// that differ by <= unstranded_threshold are 'unstranded'; anything else is 'undetermined'.
+// Returns [ forward: share, reverse: share, failed: fraction not determined, strandedness: call ].
+//
+def inferStrandedness(report, stranded_threshold, unstranded_threshold) {
+    def fwd = null
+    def rev = null
+    def failed = null
+    report.text.readLines().each { line ->
+        def m = line =~ /Fraction of reads explained by "([^"]+)":\s*([0-9.eE+-]+)/
+        if (m.find()) {
+            def value = m.group(2) as double
+            if (m.group(1) in [ '1++,1--,2+-,2-+', '++,--' ]) { fwd = value }
+            if (m.group(1) in [ '1+-,1-+,2++,2--', '+-,-+' ]) { rev = value }
+        }
+        def f = line =~ /Fraction of reads failed to determine:\s*([0-9.eE+-]+)/
+        if (f.find()) { failed = f.group(1) as double }
+    }
+    def call = 'undetermined'
+    def forward_share = null
+    def reverse_share = null
+    if (fwd != null && rev != null && (fwd + rev) > 0) {
+        forward_share = fwd / (fwd + rev)
+        reverse_share = rev / (fwd + rev)
+        if (forward_share >= stranded_threshold) {
+            call = 'forward'
+        } else if (reverse_share >= stranded_threshold) {
+            call = 'reverse'
+        } else if (Math.abs(forward_share - reverse_share) <= unstranded_threshold) {
+            call = 'unstranded'
+        }
+    }
+    return [ forward: forward_share, reverse: reverse_share, failed: failed, strandedness: call ]
+}
+
+//
+// One row of the strandedness report: sample, shares, call and the featureCounts FPKM/TPM columns
+// that fit the library (TruSeq stranded = reverse = *_reverse_stranded).
+//
+def strandednessRow(id, info) {
+    def columns = [ forward: 'stranded', reverse: 'reverse_stranded', unstranded: 'unstranded', undetermined: 'unstranded' ]
+    def fields = [ id ]
+    [ info.forward, info.reverse, info.failed ].each { value ->
+        fields << (value == null ? 'NA' : String.format('%.4f', value as double))
+    }
+    fields << info.strandedness
+    fields << "*_${columns[info.strandedness]}"
+    return fields.join('\t')
+}
+
+//
 // RSEM is off by default (--run_rsem). It cannot run while STAR clips adapters: clipped bases
 // are soft clipped in STAR's transcriptome BAM (e.g. 149M1S) and RSEM rejects soft-clipped
 // ("gapped") alignments.

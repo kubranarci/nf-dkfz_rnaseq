@@ -178,4 +178,113 @@ nextflow_function {
             )
         }
     }
+
+    //
+    // inferStrandedness: RSeQC infer_experiment report, nf-core/rnaseq thresholds (0.8 / 0.1)
+    //
+    test("inferStrandedness - paired-end TruSeq stranded: reverse") {
+        function "inferStrandedness"
+        when {
+            function {
+                """
+                input[0] = file("${projectDir}/tests/data/unit/infer_experiment_pe_reverse.txt", checkIfExists: true)
+                input[1] = 0.8
+                input[2] = 0.1
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert Math.abs(function.result.reverse - 0.9737 / (0.0161 + 0.9737)) < 1e-9 },
+                { assert function.result.failed == 0.0102 },
+                { assert function.result.strandedness == 'reverse' }
+            )
+        }
+    }
+
+    //
+    // inferStrandedness: RSeQC infer_experiment report, nf-core/rnaseq thresholds (0.8 / 0.1)
+    //
+    test("inferStrandedness - single-end: forward") {
+        function "inferStrandedness"
+        when {
+            function {
+                """
+                input[0] = file("${projectDir}/tests/data/unit/infer_experiment_se_forward.txt", checkIfExists: true)
+                input[1] = 0.8
+                input[2] = 0.1
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert Math.abs(function.result.forward - 0.93 / (0.93 + 0.045)) < 1e-9 },
+                { assert function.result.strandedness == 'forward' }
+            )
+        }
+    }
+
+    //
+    // inferStrandedness: RSeQC infer_experiment report, nf-core/rnaseq thresholds (0.8 / 0.1)
+    //
+    test("inferStrandedness - unstranded") {
+        function "inferStrandedness"
+        when {
+            function {
+                """
+                input[0] = file("${projectDir}/tests/data/unit/infer_experiment_unstranded.txt", checkIfExists: true)
+                input[1] = 0.8
+                input[2] = 0.1
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.strandedness == 'unstranded' }
+            )
+        }
+    }
+
+    //
+    // inferStrandedness: RSeQC infer_experiment report, nf-core/rnaseq thresholds (0.8 / 0.1)
+    //
+    test("inferStrandedness - between the thresholds: undetermined") {
+        function "inferStrandedness"
+        when {
+            function {
+                """
+                input[0] = file("${projectDir}/tests/data/unit/infer_experiment_undetermined.txt", checkIfExists: true)
+                input[1] = 0.8
+                input[2] = 0.1
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.strandedness == 'undetermined' }
+            )
+        }
+    }
+
+    test("strandednessRow - undetermined library") {
+        function "strandednessRow"
+        when {
+            function {
+                """
+                input[0] = 'S1_tumor_rep1'
+                input[1] = [ forward: 0.25, reverse: 0.75, failed: null, strandedness: 'undetermined' ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == 'S1_tumor_rep1\t0.2500\t0.7500\tNA\tundetermined\t*_unstranded' }
+            )
+        }
+    }
 }

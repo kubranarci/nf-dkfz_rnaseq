@@ -4,6 +4,9 @@
 // Kallisto quantification as in DKFZ-ODCF/RNAseqWorkflow: one run per requested library type
 // (--run_kallisto unstranded,forward,reverse -> kallisto_un / kallisto_fr / kallisto_rf) with
 // 100 bootstraps, followed by TPM rescaling without chrX/Y/M and rRNA genes.
+// 'auto' (the default) runs once with the strandedness detected from the STAR alignment
+// (RSeQC infer_experiment by RustQC), into the folder of that library type; it waits for the
+// detection. Undetermined, or no detection (STAR, qc or rustqc skipped): unstranded.
 // Single-end samples are quantified only when --kallisto_fragment_length/_sd are given
 // (the original skipped Kallisto for single-end data).
 //
@@ -17,13 +20,16 @@ workflow KALLISTO_WF {
     gencode_exclude_ch  // channel: [ val(meta), gtf ]
     annotation_gtf      // channel: [ val(meta), gtf ]
     kallisto_index      // channel: [ val(meta), index ]  given or built by PREPARE_GENOME
+    strandedness        // channel: [ id, strandedness ]  detected library type (empty if not detected)
 
     main:
 
     versions = channel.empty()
     multiqc_files = channel.empty()
 
-    def modes = params.run_kallisto ? params.run_kallisto.toString().tokenize(',')*.trim().unique() : []
+    def all_modes = params.run_kallisto ? params.run_kallisto.toString().tokenize(',')*.trim().unique() : []
+    def modes = all_modes - [ 'auto' ]
+    def run_auto = 'auto' in all_modes
     def has_fragment_length = params.kallisto_fragment_length && params.kallisto_fragment_length_sd
 
     ch_reads = reads.branch { meta, _reads ->
@@ -36,13 +42,34 @@ workflow KALLISTO_WF {
             log.warn "Kallisto skipped for single-end sample ${meta.id}: set --kallisto_fragment_length and --kallisto_fragment_length_sd to quantify it."
         }
 
-    ch_kallisto_scatter = ch_reads.paired_end
+    ch_kallisto_reads = ch_reads.paired_end
         .mix(ch_reads.single_end.filter { _meta, _reads -> has_fragment_length })
+
+    ch_kallisto_fixed = ch_kallisto_reads
         .flatMap { meta, fastqs ->
             modes.collect { mode ->
                 [ meta + [ id: "${meta.id}_${mode}", sample_id: meta.id, strandedness: mode, kallisto_mode: mode ], fastqs ]
             }
         }
+
+    // 'auto': the detected library type; skipped when the same type is also requested explicitly
+    ch_kallisto_auto = run_auto
+        ? ch_kallisto_reads
+            .map { meta, fastqs -> [ meta.id, meta, fastqs ] }
+            .join(strandedness, remainder: true)
+            // remainder: a detection without reads is [ id, null, call ]; reads without one end in null
+            .filter { row -> row[1] instanceof Map }
+            .map { row ->
+                def meta = row[1]
+                def fastqs = row[2]
+                def detected = row.size() > 3 ? row[3] : null
+                def mode = detected in [ 'forward', 'reverse' ] ? detected : 'unstranded'
+                [ meta + [ id: "${meta.id}_${mode}", sample_id: meta.id, strandedness: mode, kallisto_mode: mode ], fastqs ]
+            }
+            .filter { meta, _fastqs -> !(meta.kallisto_mode in modes) }
+        : channel.empty()
+
+    ch_kallisto_scatter = ch_kallisto_fixed.mix(ch_kallisto_auto)
 
     KALLISTO_QUANT(
         ch_kallisto_scatter,

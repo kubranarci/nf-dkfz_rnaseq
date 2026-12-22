@@ -41,10 +41,26 @@
                 },
                 "run_kallisto": {
                     "type": "string",
-                    "description": "Run kallisto with: unstranded, reverse or/and forward",
-                    "errorMessage": "A wrong input has been detected. Should be a comma-separated list of one or more of the following options: unstranded, reverse, forward",
-                    "pattern": "^((unstranded|reverse|forward)?,?)*(?<!,)$",
+                    "description": "Kallisto runs: auto (default: the strandedness detected from the STAR alignment) and/or unstranded, forward, reverse",
+                    "errorMessage": "A wrong input has been detected. Should be a comma-separated list of one or more of the following options: auto, unstranded, reverse, forward",
+                    "pattern": "^((auto|unstranded|reverse|forward)?,?)*(?<!,)$",
                     "fa_icon": "fas fa-folder-open"
+                },
+                "stranded_threshold": {
+                    "type": "number",
+                    "default": 0.8,
+                    "minimum": 0.5,
+                    "maximum": 1,
+                    "description": "Strandedness detection: share of the reads with a known orientation in one orientation needed to call a library forward or reverse stranded.",
+                    "fa_icon": "fas fa-arrows-alt-h"
+                },
+                "unstranded_threshold": {
+                    "type": "number",
+                    "default": 0.1,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Strandedness detection: largest difference between the forward and reverse shares for an unstranded library. Between the two thresholds the strandedness is undetermined (treated as unstranded).",
+                    "fa_icon": "fas fa-arrows-alt-h"
                 },
                 "multiqc_title": {
                     "type": "string",

@@ -24,6 +24,8 @@ include { isSkipped                 } from '../subworkflows/local/utils_nfcore_r
 include { inspectBam                } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
 include { adapterClippingOn         } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
 include { rsemEnabled               } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
+include { inferStrandedness         } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
+include { strandednessRow           } from '../subworkflows/local/utils_nfcore_rnaseqprofiling_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -147,6 +149,7 @@ workflow RNASEQPROFILING {
     ch_mkdup_bam      = channel.empty()
     ch_transcript_bam = channel.empty()
     ch_flagstat       = channel.empty()
+    ch_strandedness   = channel.empty()   // [ id, forward | reverse | unstranded | undetermined ]
 
     if (!run_star) {
         log.warn "Skipping STAR alignment as requested with --skip_tools: alignment QC, featureCounts, DEXSeq and RSEM are not run."
@@ -189,6 +192,38 @@ workflow RNASEQPROFILING {
         )
         ch_multiqc_files = ch_multiqc_files.mix(QC_WF.out.multiqc_files.map{ _meta, files -> files })
         ch_versions = ch_versions.mix(QC_WF.out.versions)
+
+        //
+        // Library strandedness from RSeQC infer_experiment (RustQC), as nf-core/rnaseq decides it.
+        // Used by Kallisto (--run_kallisto auto) and RSEM; reported per sample.
+        //
+        ch_strand_info = QC_WF.out.infer_experiment
+            .map { meta, report -> [ meta, inferStrandedness(report, params.stranded_threshold, params.unstranded_threshold) ] }
+        ch_strandedness = ch_strand_info.map { meta, info -> [ meta.id, info.strandedness ] }
+        ch_strand_info
+            .filter { _meta, info -> info.strandedness == 'undetermined' }
+            .subscribe { meta, info ->
+                log.warn "${meta.id}: library strandedness undetermined (forward ${info.forward}, reverse ${info.reverse}): Kallisto 'auto' and RSEM run unstranded."
+            }
+        ch_strand_rows = ch_strand_info.map { meta, info -> strandednessRow(meta.id, info) }
+        ch_strand_rows.collectFile(
+            name: 'strandedness.tsv', storeDir: "${params.outdir}/strandedness", newLine: true, sort: true,
+            seed: [ 'sample', 'forward', 'reverse', 'failed_to_determine', 'strandedness', 'featurecounts_columns' ].join('\t')
+        )
+        ch_strand_mqc = ch_strand_rows.collectFile(
+            name: 'strandedness_mqc.tsv', newLine: true, sort: true,
+            seed: [
+                "# id: 'strandedness'",
+                "# section_name: 'Library strandedness'",
+                "# description: 'From RSeQC infer_experiment (RustQC) on the STAR alignment: shares of the reads with a known orientation. featurecounts_columns: the FPKM/TPM columns that fit the library.'",
+                "# plot_type: 'table'",
+                [ 'Sample', 'forward', 'reverse', 'failed_to_determine', 'strandedness', 'featurecounts_columns' ].join('\t')
+            ].join('\n')
+        )
+        ch_multiqc_files = ch_multiqc_files.mix(ch_strand_mqc)
+    }
+    if (!(run_star && !isSkipped('qc') && !isSkipped('rustqc')) && params.run_kallisto.toString().tokenize(',')*.trim().contains('auto') && !isSkipped('kallisto')) {
+        log.warn "Library strandedness is not detected (it needs STAR and RustQC): Kallisto 'auto' runs unstranded."
     }
 
     if (!run_star) {
@@ -272,8 +307,18 @@ workflow RNASEQPROFILING {
     }
     else
     {
+        // RSEM with the detected strandedness (unstranded when not detected or undetermined)
+        ch_rsem_input = ch_transcript_bam
+            .map { meta, bam -> [ meta.id, meta, bam ] }
+            .join(ch_strandedness, remainder: true)
+            // remainder: a detection without a transcriptome BAM is [ id, null, call ]
+            .filter { row -> row[1] instanceof Map }
+            .map { row ->
+                def detected = row.size() > 3 ? row[3] : null
+                [ row[1] + [ strandedness: detected in [ 'forward', 'reverse' ] ? detected : 'unstranded' ], row[2] ]
+            }
         RSEM_WF(
-            ch_transcript_bam,
+            ch_rsem_input,
             fasta_ch,
             gtf_ch,
             rsem_ch
@@ -311,7 +356,8 @@ workflow RNASEQPROFILING {
             ch_fastq_reads,
             gencode_exclude_ch,
             gencode_gtf_ch,
-            kallisto_ch
+            kallisto_ch,
+            ch_strandedness
         )
         ch_versions = ch_versions.mix(KALLISTO_WF.out.versions)
         ch_multiqc_files = ch_multiqc_files.mix(KALLISTO_WF.out.multiqc_files.map{ _meta, files -> files })

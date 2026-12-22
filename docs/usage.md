@@ -109,13 +109,17 @@ STAR clips 3' adapters as in the original workflow. Choose the library kit with 
 
 ## Strandedness
 
-As in the original workflow, the library strandedness is not set or detected. featureCounts produces all three strand settings (`*_unstranded`, `*_stranded`, `*_reverse_stranded` columns; TruSeq stranded libraries: `*_reverse_stranded`), and Kallisto runs once per entry of `--run_kallisto`. RustQC and RSEM run non-strand-specific. The sense rates in the QC JSON (`end1PercentageSense`, `end2PercentageSense`) show how a library is stranded.
+The strandedness of each sample is detected from its STAR alignment (RSeQC `infer_experiment`, run by RustQC) and written to `strandedness/strandedness.tsv` and the MultiQC report: `forward`, `reverse` (e.g. TruSeq stranded), `unstranded` or `undetermined`, with the featureCounts FPKM/TPM columns that fit the library. A library is stranded when at least `--stranded_threshold` (default 0.8) of the reads with a known orientation agree, and unstranded when the two orientations differ by at most `--unstranded_threshold` (default 0.1); in between it is undetermined (warning). These are the rules of nf-core/rnaseq.
+
+The detected strandedness is used by Kallisto (`--run_kallisto auto`, the default) and RSEM. featureCounts still writes all three strand settings (`*_unstranded`, `*_stranded`, `*_reverse_stranded` columns), as in the original; Salmon detects the library type itself (`-l A`); RustQC runs unstranded. Without detection (STAR, `qc` or `rustqc` skipped) or when undetermined, Kallisto `auto` and RSEM run unstranded.
 
 ## RSEM
 
 RSEM is off by default; switch it on with `--run_rsem`. It quantifies STAR's transcriptome BAM (`--quantMode TranscriptomeSAM`, only added when RSEM runs) and needs `--adapters none`:
 
 STAR's 3' adapter clipping (`--adapters truseq` by default, as in the original workflow) leaves the clipped bases soft clipped in the transcriptome BAM, e.g. CIGAR `149M1S` when the last base of a read matches the first adapter base. RSEM rejects soft-clipped alignments ("RSEM currently does not support gapped alignments"). With `--run_rsem` and adapter clipping on, RSEM is therefore not run and a warning explains why; the rest of the pipeline runs as usual.
+
+RSEM uses the detected strandedness (`--strandedness forward` / `reverse`, see [Strandedness](#strandedness)), unstranded when undetermined or not detected.
 
 ## Fusion detection with Arriba
 
@@ -127,7 +131,7 @@ RNAseqWorkflow ran Arriba on the main alignment and its chimeric BAM instead. Th
 
 `--skip_tools` takes a comma-separated list of: `fastqc`, `star`, `qc` (all alignment QC), `fingerprinting`, `rnaseqc`, `rustqc`, `qcjson`, `featurecounts`, `dexseq`, `arriba`, `rsem`, `salmon`, `kallisto`. Without `star`, only FastQC, Salmon, Kallisto and Arriba run.
 
-Kallisto runs once per entry of `--run_kallisto` (`unstranded`, `forward`, `reverse`; results in `kallisto_un`, `kallisto_fr`, `kallisto_rf`). Single-end samples need `--kallisto_fragment_length` and `--kallisto_fragment_length_sd`.
+Kallisto runs once per entry of `--run_kallisto`: `auto` (default: the detected strandedness, see [Strandedness](#strandedness); it waits for STAR and RustQC), `unstranded`, `forward`, `reverse`; results in `kallisto_un`, `kallisto_fr`, `kallisto_rf`. Single-end samples need `--kallisto_fragment_length` and `--kallisto_fragment_length_sd`.
 
 ## Coming from the Roddy RNAseqWorkflow
 

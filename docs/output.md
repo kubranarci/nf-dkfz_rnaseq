@@ -40,6 +40,8 @@ Results are written per sample to `<outdir>/<sample>/<status>/<replica>/`, with 
     ├── <id>.virus_expression.tsv   with viral contigs
     └── <id>_virus_alignments.bam   with viral contigs
 star_arriba_alignment/              STAR logs of the Arriba alignment (<id>_STAR_ARRIBA.*)
+strandedness/strandedness.tsv       detected library strandedness per sample (RSeQC infer_experiment by RustQC):
+                                    forward/reverse shares, call, featureCounts FPKM/TPM columns that fit
 ```
 
 ### featureCounts FPKM/TPM tables

@@ -16,7 +16,8 @@ nextflow_pipeline {
             params {
                 outdir       = "$outputDir"
                 skip_tools   = ""
-                run_kallisto = "unstranded"
+                // default: the detected strandedness (the stub RustQC report is empty: undetermined -> unstranded)
+                run_kallisto = "auto"
             }
         }
 
@@ -41,6 +42,10 @@ nextflow_pipeline {
                 { assert path("${sample}/featurecounts/plain/test_paired_tumor_rep1.fpkm_tpm.featureCounts.tsv").exists() },
                 { assert path("${sample}/featurecounts/dexseq/test_paired_tumor_rep1.fpkm_tpm.featureCounts_dexseq.tsv").exists() },
                 { assert path("${sample}/kallisto_un/test_paired_tumor_rep1/abundance.rescaled.tsv").exists() },
+                { assert tasks.count { n -> n.contains('KALLISTO_QUANT') } == 1 },
+                // strandedness report from RustQC's infer_experiment, one row per sample
+                { assert path("${params.outdir}/strandedness/strandedness.tsv").readLines().size() == 3 },
+                { assert path("${params.outdir}/strandedness/strandedness.tsv").readLines().drop(1).every { l -> l.contains('\tundetermined\t') } },
                 // featureCounts: 3 strand settings x 2 samples x (gene + exon)
                 { assert tasks.count { n -> n.contains('SUBREAD_FEATURECOUNTS') } == 12 },
                 // single-end sample without fragment length: no Kallisto

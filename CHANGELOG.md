@@ -51,6 +51,8 @@ Renamed from `nf-dkfz_rnaseq` (workflows `NF_RNASEQPROFILING` / `RNASEQPROFILING
 - nf-core modules added: `samtools/faidx`, `samtools/collatefastq`, `gffread`, `md5sum`; unused `rseqc/inferexperiment` removed
 - `qualimap/rnaseq` replaced by RustQC's Qualimap rnaseq reimplementation (`rustqc/qualimap/`, Qualimap section of MultiQC); `--skip_tools qualimap` no longer exists, use `--skip_tools rustqc`
 - RustQC's preseq results are added to the MultiQC report
+- Library strandedness detected per sample from RustQC's RSeQC infer_experiment (nf-core/rnaseq rules, `--stranded_threshold`, `--unstranded_threshold`): `strandedness/strandedness.tsv` and MultiQC table; used by Kallisto (new default `--run_kallisto auto`) and RSEM
+- STAR no longer writes the unsorted BAM (only Qualimap used it)
 - All Arriba modules in `modules/local/arriba/`; `arriba/arriba`, `arriba/download`, `arriba/visualisation` taken over from nf-core/modules (no longer in `modules.json`), `arriba/arriba` with the `-d`/`-t` fix
 
 ### `Deprecated`

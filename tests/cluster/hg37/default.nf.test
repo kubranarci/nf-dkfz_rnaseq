@@ -46,6 +46,10 @@ nextflow_pipeline {
                     def s2 = header.indexOf('num_reads_reverse_stranded')
                     lines.drop(1).any { line -> (line.split('\t')[s2] as double) > 0 }
                 } },
+                // library strandedness detected from the alignment: GM12878 (SRR3192657) is reverse stranded
+                // (featureCounts: ~1.43 M reverse-stranded vs ~24 k stranded reads)
+                { assert path("${params.outdir}/strandedness/strandedness.tsv").readLines().drop(1).size() == 2 },
+                { assert path("${params.outdir}/strandedness/strandedness.tsv").readLines().drop(1).every { l -> l.split('\t')[4] == 'reverse' } },
                 // QC JSON with RNA-SeQC 2 metrics under the Roddy keys
                 { assert qc_files.size() == 2 },
                 { assert qc_files.every { f -> def j = new JsonSlurper().parse(f).all; j.containsKey('mappingRate') && j.containsKey('exonicRate') && j.containsKey('totalReadCounter') } },
